@@ -3,6 +3,65 @@
 
 namespace skelly
 {
+    TopBarComponent::InterfaceDisplay::InterfaceDisplay() : juce::Button("Audio interface")
+    {
+        setTitle("Audio interface selector");
+        setWantsKeyboardFocus(true);
+    }
+
+    void TopBarComponent::InterfaceDisplay::setStatus(const juce::String& name, const juce::String& rate, int status)
+    {
+        if (device == name && timing == rate && mode == status) return;
+        device = name;
+        timing = rate;
+        mode = status;
+        setTitle("Audio interface: " + device);
+        repaint();
+    }
+
+    void TopBarComponent::InterfaceDisplay::paintButton(juce::Graphics& g, bool hover, bool pressed)
+    {
+        auto bezel = getLocalBounds().toFloat().reduced(0.5f);
+        g.setGradientFill(juce::ColourGradient(juce::Colour(0xff44515a), 0.0f, bezel.getY(),
+            juce::Colour(0xff11181d), 0.0f, bezel.getBottom(), false));
+        g.fillRoundedRectangle(bezel, 5.0f);
+        g.setColour(hover || hasKeyboardFocus(false) ? palette::iceCyan.withAlpha(0.75f) : palette::borderLight);
+        g.drawRoundedRectangle(bezel, 5.0f, 0.9f);
+        auto well = bezel.reduced(2.7f);
+        g.setGradientFill(juce::ColourGradient(juce::Colour(0xff070d12), 0.0f, well.getY(),
+            pressed ? juce::Colour(0xff081017) : juce::Colour(0xff17242c), 0.0f, well.getBottom(), false));
+        g.fillRoundedRectangle(well, 3.0f);
+        g.setColour(juce::Colours::white.withAlpha(0.14f));
+        g.drawHorizontalLine(static_cast<int>(bezel.getY()) + 1, bezel.getX() + 4.0f, bezel.getRight() - 4.0f);
+
+        const auto led = mode == 2 ? palette::emerald : mode == 1 ? palette::iceCyan : palette::textMuted;
+        const float ledY = well.getCentreY();
+        g.setColour(led.withAlpha(0.17f));
+        g.fillEllipse(well.getX() + 4.0f, ledY - 5.5f, 11.0f, 11.0f);
+        g.setColour(led);
+        g.fillEllipse(well.getX() + 7.0f, ledY - 2.5f, 5.0f, 5.0f);
+
+        auto row = well.toNearestInt().withTrimmedLeft(18).withTrimmedRight(10);
+        auto right = row.removeFromRight(juce::jmin(59, row.getWidth() / 3));
+        g.setColour(palette::borderDark);
+        g.drawVerticalLine(right.getX(), well.getY() + 6.0f, well.getBottom() - 6.0f);
+        g.setColour(mode == 0 ? palette::textMuted : led);
+        g.setFont(juce::FontOptions(8.5f, juce::Font::bold));
+        g.drawFittedText(timing, right.reduced(3, 2), juce::Justification::centred, 2);
+        g.setColour(palette::textMuted);
+        g.drawText("INTERFACE", row.removeFromTop(13).withTrimmedTop(2), juce::Justification::centredLeft);
+        g.setColour(palette::textPrimary);
+        g.setFont(juce::FontOptions(11.5f, juce::Font::bold));
+        g.drawFittedText(device, row.withTrimmedBottom(3).withTrimmedRight(3), juce::Justification::centredLeft, 1);
+        juce::Path caret;
+        const auto cx = well.getRight() - 6.0f;
+        caret.startNewSubPath(cx - 2.2f, ledY - 1.0f);
+        caret.lineTo(cx, ledY + 1.2f);
+        caret.lineTo(cx + 2.2f, ledY - 1.0f);
+        g.setColour(palette::textSecondary);
+        g.strokePath(caret, juce::PathStrokeType(0.8f));
+    }
+
     TopBarComponent::TopBarComponent(AudioEngine& engineRef) : engine(engineRef)
     {
         fileButton.onClick = [this]() { showFileMenu(); };
@@ -48,48 +107,69 @@ namespace skelly
 
     void TopBarComponent::paint(juce::Graphics& g)
     {
-        g.fillAll(palette::bgChassis);
+        const auto r = getLocalBounds().toFloat();
+        g.setGradientFill(juce::ColourGradient(juce::Colour(0xff29353d), 0.0f, 0.0f,
+            juce::Colour(0xff0e151a), 0.0f, r.getBottom(), false));
+        g.fillAll();
+        g.setColour(juce::Colours::white.withAlpha(0.12f));
+        g.drawHorizontalLine(1, 0.0f, r.getRight());
+        g.setColour(juce::Colour(0xff06090b));
+        g.drawHorizontalLine(getHeight() - 1, 0.0f, r.getRight());
         g.setColour(palette::borderDark);
-        g.drawHorizontalLine(getHeight() - 1, 0.0f, static_cast<float>(getWidth()));
-        g.setColour(palette::iceCyan);
-        g.fillRect(10, getHeight() - 2, 30, 2);
-        g.drawImage(SkellyLookAndFeel::getEmblem(), juce::Rectangle<float>(11, 4, 40, 40));
+        g.drawVerticalLine(113, 9.0f, r.getBottom() - 9.0f);
+        g.drawImage(SkellyLookAndFeel::getEmblem(), juce::Rectangle<float>(10, 9, 33, 33));
         g.setColour(palette::textPrimary);
-        g.setFont(juce::FontOptions(17.0f, juce::Font::bold));
-        g.drawText("SKELLY", 52, 4, 120, 22, juce::Justification::centredLeft);
-        g.setColour(palette::emerald);
-        g.setFont(juce::FontOptions(9.5f, juce::Font::bold));
-        g.drawText("CONSOLE  /  STUDIO", 53, 24, 124, 13, juce::Justification::centredLeft);
+        g.setFont(juce::FontOptions(15.0f, juce::Font::bold));
+        g.drawText("SKELLY", 47, 8, 66, 20, juce::Justification::centredLeft);
+        g.setColour(palette::emerald.withAlpha(0.88f));
+        g.setFont(juce::FontOptions(8.5f, juce::Font::bold));
+        g.drawText("C O N S O L E", 48, 27, 63, 11, juce::Justification::centredLeft);
     }
 
     void TopBarComponent::resized()
     {
-        auto r = getLocalBounds().reduced(10, 6);
-        r.removeFromLeft(136);
-        const auto compact = getWidth() < 820;
-        auto row = compact ? r.removeFromTop(21) : r;
-        audioButton.setBounds(row.removeFromRight(62));
-        row.removeFromRight(6);
-        scanButton.setBounds(row.removeFromRight(76));
-        row.removeFromRight(6);
-        dspLabel.setBounds(row.removeFromRight(61));
-        row.removeFromRight(8);
-        fileButton.setBounds(row.removeFromLeft(64));
-        row.removeFromLeft(5);
-        undoButton.setBounds(row.removeFromLeft(24));
-        row.removeFromLeft(3);
-        redoButton.setBounds(row.removeFromLeft(24));
-        row.removeFromLeft(9);
-        if (compact)
-            devicePill.setBounds(r.withTrimmedTop(3));
-        else
-            devicePill.setBounds(row.withSizeKeepingCentre(juce::jmin(320, row.getWidth()), row.getHeight()));
+        auto r = getLocalBounds().reduced(8, 6);
+        r.removeFromLeft(112);
+        auto session = r.removeFromLeft(112);
+        fileButton.setBounds(session.removeFromLeft(58).withSizeKeepingCentre(58, 24));
+        session.removeFromLeft(4);
+        undoButton.setBounds(session.removeFromLeft(22).withSizeKeepingCentre(22, 24));
+        session.removeFromLeft(4);
+        redoButton.setBounds(session.removeFromLeft(22).withSizeKeepingCentre(22, 24));
+        r.removeFromLeft(10);
+
+        audioButton.setBounds(r.removeFromRight(54).withSizeKeepingCentre(54, 24));
+        r.removeFromRight(5);
+        scanButton.setBounds(r.removeFromRight(70).withSizeKeepingCentre(70, 24));
+        r.removeFromRight(7);
+        dspLabel.setBounds(r.removeFromRight(59));
+        r.removeFromRight(10);
+        devicePill.setBounds(r.withSizeKeepingCentre(juce::jmin(318, r.getWidth()), juce::jmin(36, r.getHeight())));
+        refreshTelemetry();
     }
 
     void TopBarComponent::refreshTelemetry()
     {
-        devicePill.setButtonText(engine.getActiveDeviceSummary());
-        audioButton.setButtonText(engine.isAudioRunning() ? "AUDIO ON" : "AUDIO");
+        juce::String device = "No device open", timing = "OFF";
+        int mode = 0;
+        if (engine.isAudioRunning())
+        {
+            if (engine.isSimulatedMode())
+            {
+                device = "Simulated 8 x 8";
+                mode = 1;
+            }
+            else if (auto* current = engine.getDeviceManager().getCurrentAudioDevice())
+            {
+                device = current->getName();
+                mode = 2;
+            }
+            if (mode != 0)
+                timing = juce::String(engine.getSampleRate() / 1000.0, engine.getSampleRate() == 44100 ? 1 : 0)
+                       + " kHz\n" + juce::String(engine.getBufferSize()) + " smp";
+        }
+        devicePill.setStatus(device, timing, mode);
+        audioButton.setButtonText("SETUP");
         audioButton.setColour(juce::TextButton::textColourOffId,
                               engine.isAudioRunning() ? palette::emerald : palette::textPrimary);
         const int dsp = engine.isAudioRunning() ? juce::roundToInt(engine.getDspLoadPercent()) : 0;
@@ -160,7 +240,7 @@ namespace skelly
         menu.addItem(3, "Stop audio", engine.isAudioRunning());
         menu.addItem(4, "Hardware device settings", engine.isAudioRunning() && !engine.isSimulatedMode());
         auto self = juce::Component::SafePointer<TopBarComponent>(this);
-        menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(audioButton), [self](int selected)
+        menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(devicePill), [self](int selected)
         {
             if (self == nullptr) return;
             if (selected == 1)

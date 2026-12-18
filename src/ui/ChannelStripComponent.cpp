@@ -133,6 +133,10 @@ namespace skelly
         g.fillRoundedRectangle(body, 7.0f);
         g.setColour(palette::borderLight);
         g.drawRoundedRectangle(body, 7.0f, 1.0f);
+        g.setColour(juce::Colours::white.withAlpha(0.12f));
+        g.drawHorizontalLine(2, body.getX() + 7.0f, body.getRight() - 7.0f);
+        if (auto* lf = dynamic_cast<SkellyLookAndFeel*>(&getLookAndFeel()))
+            lf->drawHexScrew(g, body.getRight() - 11.0f, body.getY() + 11.0f, 5.5f);
         auto& ch = engine.getChannel(chIndex);
         const bool line = ch.getName().startsWithIgnoreCase("Line");
         const auto accent = line ? palette::iceCyan : palette::emerald;
@@ -143,7 +147,7 @@ namespace skelly
         g.setFont(juce::FontOptions(10.0f, juce::Font::bold));
         g.drawText(line ? "LINE" : "MIC", 34, 7, getWidth() - 43, 21, juce::Justification::centredLeft);
         g.setColour(palette::textMuted);
-        g.drawText("GAIN", gainCaption, juce::Justification::centredLeft);
+        g.drawFittedText("GAIN", gainCaption, juce::Justification::centredLeft, 1, 0.65f);
         g.setColour(palette::textSecondary);
         g.drawText("INSERTS", printHeader, juce::Justification::centredLeft);
         g.setColour(accent);
@@ -155,8 +159,7 @@ namespace skelly
             constexpr float marks[] { 12.0f, 6.0f, 0.0f, -6.0f, -12.0f, -24.0f, -48.0f };
             for (auto mark : marks)
             {
-                const int y = faderScale.getBottom() - juce::roundToInt(
-                    fader.valueToProportionOfLength(mark) * faderScale.getHeight());
+                const int y = fader.getY() + juce::roundToInt(fader.getPositionOfValue(mark));
                 g.setColour(mark == 0.0f ? accent : palette::textMuted);
                 g.drawText((mark > 0 ? "+" : "") + juce::String(juce::roundToInt(mark)),
                            faderScale.getX(), y - 6, 20, 12, juce::Justification::centredRight);
@@ -196,6 +199,7 @@ namespace skelly
         hpf.setBounds(gain.removeFromLeft(juce::jmax(0, (gain.getWidth()-4)/2)).removeFromTop(18));
         gain.removeFromLeft(4);
         polarity.setBounds(gain.removeFromTop(18));
+        hpf.setButtonText(compact ? "HPF" : "80 Hz");
         inputMeter.setBounds(r.removeFromTop(6));
         r.removeFromTop(5);
         printHeader = r.removeFromTop(17);
@@ -245,6 +249,9 @@ namespace skelly
         faderMeter.setBounds(r.removeFromRight(12).reduced(0, 4));
         r.removeFromRight(4);
         fader.setBounds(r);
+        fader.setColour(juce::Slider::trackColourId,
+                         (engine.getChannel(chIndex).getName().startsWithIgnoreCase("Line")
+                           ? palette::iceCyan : palette::emerald));
     }
 
     void ChannelStripComponent::refreshTelemetry()

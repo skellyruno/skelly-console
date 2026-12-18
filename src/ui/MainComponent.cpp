@@ -23,6 +23,8 @@ namespace skelly
         g.fillRoundedRectangle(box, 8.0f);
         g.setColour(palette::borderLight);
         g.drawRoundedRectangle(box, 8.0f, 1.0f);
+        g.setColour(juce::Colours::white.withAlpha(0.10f));
+        g.drawHorizontalLine(2, box.getX() + 8.0f, box.getRight() - 8.0f);
         const auto cy = getHeight() / 2 - 32;
         const auto cx = getWidth() / 2;
         g.setColour(palette::bgPanel);
@@ -73,7 +75,15 @@ namespace skelly
     {
         const int next = engine.getActiveChannelCount();
         if (next >= kNumConsoleChannels) return;
-        engine.getChannel(next).setName(juce::String(line ? "Line " : "Mic ") + juce::String(next + 1));
+        const juce::String prefix = line ? "Line " : "Mic ";
+        int highest = 0;
+        for (int i = 0; i < next; ++i)
+        {
+            const auto name = engine.getChannel(i).getName();
+            if (name.startsWithIgnoreCase(prefix))
+                highest = juce::jmax(highest, name.substring(prefix.length()).getIntValue());
+        }
+        engine.getChannel(next).setName(prefix + juce::String(highest + 1));
         engine.setActiveChannelCount(next + 1);
         layoutRack();
         rackViewport.setViewPosition(rack.getWidth(), 0);
@@ -91,10 +101,14 @@ namespace skelly
         cg.setGradientFill(juce::ColourGradient(juce::Colour(0xff172029), 0.0f, 40.0f,
             palette::bgChassis, static_cast<float>(w) * 0.6f, static_cast<float>(h), false));
         cg.fillAll();
-        cg.setColour(palette::iceCyan.withAlpha(0.028f));
-        for (int x = 16; x < w; x += 20)
-            for (int y = 72; y < h; y += 20)
-                cg.fillRect(x, y, 1, 1);
+        // Cache a restrained anodized brush pattern. No per-frame texture work.
+        for (int y = 52; y < h; ++y)
+        {
+            const float alpha = (y * 17 % 11 == 0) ? 0.027f : (y % 3 == 0 ? 0.013f : 0.0f);
+            if (alpha <= 0.0f) continue;
+            cg.setColour(juce::Colours::white.withAlpha(alpha));
+            cg.drawHorizontalLine(y, 0.0f, static_cast<float>(w));
+        }
     }
 
     void MainComponent::paint(juce::Graphics& g)
@@ -111,7 +125,7 @@ namespace skelly
 
         auto r = getLocalBounds();
         const bool compact = getWidth() < 900 || getHeight() < 490;
-        topBar.setBounds(r.removeFromTop(compact ? 54 : 48));
+        topBar.setBounds(r.removeFromTop(51));
 
         r = r.reduced(compact ? 8 : 14, compact ? 5 : 10);
         masterSection.setBounds(r.removeFromRight(compact ? 190 : 242));
@@ -121,6 +135,8 @@ namespace skelly
         rackStatus.setBounds(rackBar.reduced(4, 0));
         rackViewport.setBounds(r.withTrimmedTop(4));
         layoutRack();
+        topBar.refreshTelemetry();
+        masterSection.refreshTelemetry();
     }
 
     void MainComponent::layoutRack()

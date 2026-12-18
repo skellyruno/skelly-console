@@ -25,10 +25,20 @@ namespace skelly
         juce::TextButton fileButton   { "SESSION" };
         juce::TextButton undoButton   { "<" };
         juce::TextButton redoButton   { ">" };
-        juce::TextButton devicePill   { "INPUT OFF  /  NO DEVICE OPEN" };
+        class InterfaceDisplay final : public juce::Button
+        {
+        public:
+            InterfaceDisplay();
+            void setStatus(const juce::String& name, const juce::String& timing, int mode);
+        private:
+            void paintButton(juce::Graphics&, bool, bool) override;
+            juce::String device { "No device open" }, timing { "OFF" };
+            int mode = 0;
+        };
+        InterfaceDisplay devicePill;
         juce::Label      dspLabel;
         juce::TextButton scanButton   { "SCAN VST3" };
-        juce::TextButton audioButton  { "AUDIO" };
+        juce::TextButton audioButton  { "SETUP" };
 
         std::unique_ptr<juce::FileChooser> fileChooser;
     };

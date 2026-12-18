@@ -82,3 +82,7 @@ The initial window is 680 × 410 and remains resizable. It uses the Skelly pixel
 ### Studio layout (1.2)
 
 The 700 × 565 launch view gives two input channels, an Add Mic / Add Line bay, and the pinned monitor output distinct positions. Smaller windows still work. Insert lists show loaded effects and one add slot, with per-channel gain, 80 Hz HPF, polarity, monitor pan, mute and headphone FX. Monitor calibration FX and a stereo sample-peak meter are separate from the print path. Add Mic / Line names the next strip; it does not change hardware mode or phantom power. Audio remains off at launch.
+
+### Hardware-style top panel (1.3)
+
+The compact session starts with **Mic 1 (Vocal)** and **Line 1 (Instrumental)**. These are strip names, not hardware input modes or phantom-power settings. The recessed **Interface** display in the center of the top bar is clickable: choose the actual hardware interface or simulation there, and see the sample rate and buffer size when active. The interface remains off at startup. Only the old untouched default pair is renamed on automatic session restore.

@@ -115,25 +115,42 @@ namespace skelly
             return;
         }
 
-        // 5. Clean machined dark-metal knob cap (original Skelly Console style)
+        // Machined outer ring, knurled edge and a recessed anodized face.
         const float capR = radius * 0.72f;
-        juce::ColourGradient grad(juce::Colour(0xff36414a), centre.x - capR * 0.4f, centre.y - capR * 0.6f,
-                                  juce::Colour(0xff0c1013), centre.x + capR * 0.6f, centre.y + capR * 0.8f, false);
-        g.setGradientFill(grad);
-        g.fillEllipse(centre.x - capR, centre.y - capR, capR * 2.0f, capR * 2.0f);
-
-        g.setColour(juce::Colour(0xff3c4953));
-        g.drawEllipse(centre.x - capR, centre.y - capR, capR * 2.0f, capR * 2.0f, 1.2f);
-
+        const juce::Rectangle<float> cap(centre.x - capR, centre.y - capR, capR * 2.0f, capR * 2.0f);
+        g.setColour(juce::Colours::black.withAlpha(0.75f));
+        g.fillEllipse(cap.translated(0.0f, capR * 0.14f));
+        juce::ColourGradient bevel(juce::Colour(0xff778691), cap.getX(), cap.getY(),
+                                    juce::Colour(0xff05080b), cap.getRight(), cap.getBottom(), false);
+        bevel.addColour(0.35, juce::Colour(0xff303d48));
+        bevel.addColour(0.70, juce::Colour(0xff101820));
+        g.setGradientFill(bevel);
+        g.fillEllipse(cap);
+        for (int ridge = 0; ridge < 32; ++ridge)
+        {
+            const float a = juce::MathConstants<float>::twoPi * static_cast<float>(ridge) / 32.0f + angle;
+            g.setColour((ridge % 2 ? juce::Colours::white : juce::Colours::black).withAlpha(0.18f));
+            const float u = std::cos(a), v = std::sin(a);
+            g.drawLine(centre.x + u * capR * 0.83f, centre.y + v * capR * 0.83f,
+                       centre.x + u * capR * 0.96f, centre.y + v * capR * 0.96f, 0.75f);
+        }
+        const auto face = cap.reduced(capR * 0.16f);
+        juce::ColourGradient anodized(juce::Colour(0xff35434f), face.getX(), face.getY(),
+                                     juce::Colour(0xff0d151c), face.getRight(), face.getBottom(), false);
+        anodized.addColour(0.38, juce::Colour(0xff27343f));
+        g.setGradientFill(anodized);
+        g.fillEllipse(face);
+        g.setColour(juce::Colours::white.withAlpha(0.10f));
+        g.drawEllipse(face, 0.7f);
         juce::Path pointer;
-        pointer.addRoundedRectangle(-1.2f, -capR + 2.5f, 2.4f, capR * 0.52f, 1.0f);
+        pointer.addRoundedRectangle(-1.05f, -capR * 0.75f, 2.1f, capR * 0.45f, 0.65f);
         g.setColour(palette::emerald);
         g.fillPath(pointer, juce::AffineTransform::rotation(angle).translated(centre.x, centre.y));
     }
 
     void SkellyLookAndFeel::drawLinearSlider(juce::Graphics& g, int x, int y, int width, int height,
                                              float sliderPos, float, float,
-                                             const juce::Slider::SliderStyle style, juce::Slider&)
+                                             const juce::Slider::SliderStyle style, juce::Slider& slider)
     {
         if (style == juce::Slider::LinearHorizontal)
         {
@@ -169,13 +186,14 @@ namespace skelly
         g.setColour(juce::Colours::white.withAlpha(0.05f));
         g.drawRoundedRectangle(cx - 2.5f, static_cast<float>(y) + 6.0f, 5.0f, static_cast<float>(height) - 12.0f, 2.5f, 1.0f);
 
-        // Unity 0 dB reference tick (approx 22% down from top for +12..-60 range)
-        const float zeroY = static_cast<float>(y) + static_cast<float>(height) * 0.22f;
-        g.setColour(palette::emerald.withAlpha(0.55f));
+        // Match the slider's actual skew and internal thumb travel.
+        const float zeroY = slider.getPositionOfValue(0.0);
+        const auto accent = slider.findColour(juce::Slider::trackColourId);
+        g.setColour(accent.withAlpha(0.53f));
         g.drawHorizontalLine(static_cast<int>(zeroY), static_cast<float>(x) + 2.0f, static_cast<float>(x + width) - 2.0f);
 
         const float capW = juce::jmin(28.0f, static_cast<float>(width) - 2.0f);
-        const float capH = 40.0f;
+        const float capH = juce::jlimit(18.0f, 33.0f, static_cast<float>(height) * 0.45f);
         juce::Rectangle<float> cap(cx - capW * 0.5f, sliderPos - capH * 0.5f, capW, capH);
 
         // Hybrid Blender Cycles fader cap PNG (if rendered)
@@ -203,10 +221,15 @@ namespace skelly
         g.setColour(juce::Colours::white.withAlpha(0.22f));
         g.drawHorizontalLine(static_cast<int>(cap.getY()) + 1, cap.getX() + 2.0f, cap.getRight() - 2.0f);
 
-        // Recessed dark center scoop + crisp emerald index line
+        for (float ridge : { -8.0f, -5.0f, 5.0f, 8.0f })
+        {
+            g.setColour(juce::Colours::white.withAlpha(0.15f));
+            g.drawHorizontalLine(static_cast<int>(cap.getCentreY() + ridge), cap.getX() + 4.0f, cap.getRight() - 4.0f);
+        }
+        // Recessed center scoop and the strip's signal-color index.
         g.setColour(palette::bgBay);
         g.fillRect(cap.getX() + 2.0f, cap.getCentreY() - 3.0f, cap.getWidth() - 4.0f, 6.0f);
-        g.setColour(palette::emerald);
+        g.setColour(accent);
         g.fillRect(cap.getX() + 4.0f, cap.getCentreY() - 0.85f, cap.getWidth() - 8.0f, 1.7f);
     }
 

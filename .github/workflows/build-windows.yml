@@ -35,7 +35,7 @@ jobs:
           $proc = Start-Process -FilePath (Join-Path $pwd 'dist/SkellyConsole.exe') -ArgumentList ('--ui-smoke-dir="' + $output + '"') -PassThru
           if (-not $proc.WaitForExit(20000)) { Stop-Process -Id $proc.Id -Force; throw "UI smoke timed out" }
           if ($proc.ExitCode -ne 0) { throw "UI smoke failed with exit $($proc.ExitCode)" }
-          foreach ($name in @('console-wide.png', 'console-compact-eight.png', 'console-studio-default.png')) {
+          foreach ($name in @('console-wide.png', 'console-compact-eight.png', 'console-studio-default.png', 'console-interface-simulated.png')) {
             $image = Get-Item (Join-Path $output $name) -ErrorAction Stop
             if ($image.Length -lt 8192) { throw "Incomplete UI snapshot: $name" }
           }

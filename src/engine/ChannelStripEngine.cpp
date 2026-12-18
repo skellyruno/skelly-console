@@ -33,7 +33,7 @@ namespace skelly
         const char* defaultChannelName(int idx)
         {
             static constexpr const char* kNames[kNumConsoleChannels] = {
-                "Mic 1 (vocal)", "Mic 2 (bass)", "Mic 3 (kick)", "Mic 4 (room)",
+                "Mic 1 (Vocal)", "Line 1 (Instrumental)", "Mic 2 (Kick)", "Mic 3 (Room)",
                 "Line 5 (pad L)", "Line 6 (pad R)", "Line 7", "Line 8"
             };
             return (idx >= 0 && idx < kNumConsoleChannels) ? kNames[idx] : "Input";

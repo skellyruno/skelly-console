@@ -37,8 +37,17 @@ public:
         const auto lastSession = getAutoSessionFile();
         if (cliFile.existsAsFile() && cliFile.hasFileExtension(".skellyconsole"))
             engine->loadSessionFromFile(cliFile);
-        else if (lastSession.existsAsFile())
-            engine->loadSessionFromFile(lastSession);
+        else if (lastSession.existsAsFile() && engine->loadSessionFromFile(lastSession))
+        {
+            auto& first = engine->getChannel(0);
+            auto& second = engine->getChannel(1);
+            // Only migrate the old unmodified startup pair, never names in an explicitly opened file.
+            if (first.getName() == "Mic 1 (vocal)" && second.getName() == "Mic 2 (bass)")
+            {
+                first.setName("Mic 1 (Vocal)");
+                second.setName("Line 1 (Instrumental)");
+            }
+        }
 
         mainWindow = std::make_unique<MainWindow>(getApplicationName(), *engine, appProperties);
     }
@@ -100,7 +109,9 @@ private:
         inactiveEngine.initialise();
         if (inactiveEngine.isAudioRunning() || inactiveEngine.isSimulatedMode()
             || inactiveEngine.getDeviceManager().getCurrentAudioDevice() != nullptr
-            || !inactiveEngine.getActiveDeviceSummary().startsWith("INPUT OFF"))
+            || !inactiveEngine.getActiveDeviceSummary().startsWith("INPUT OFF")
+            || inactiveEngine.getChannel(0).getName() != "Mic 1 (Vocal)"
+            || inactiveEngine.getChannel(1).getName() != "Line 1 (Instrumental)")
             return false;
         skelly::MainComponent mixer(inactiveEngine);
         mixer.setLookAndFeel(&theme);
@@ -114,9 +125,15 @@ private:
             const auto image = mixer.createComponentSnapshot(mixer.getLocalBounds());
             return stream != nullptr && image.isValid() && png.writeImageToStream(image, *stream);
         };
-        const bool passed = capture("console-wide.png", 4, 1100, 620)
-                         && capture("console-compact-eight.png", 8, 680, 410)
-                         && capture("console-studio-default.png", 2, 700, 565);
+        bool passed = capture("console-wide.png", 4, 1100, 620)
+                   && capture("console-compact-eight.png", 8, 680, 410)
+                   && capture("console-studio-default.png", 2, 700, 565);
+        inactiveEngine.setSimulatedMode(true);
+        passed = passed && inactiveEngine.isAudioRunning() && inactiveEngine.isSimulatedMode()
+                        && inactiveEngine.getDeviceManager().getCurrentAudioDevice() == nullptr
+                        && capture("console-interface-simulated.png", 2, 700, 565);
+        inactiveEngine.stopAudio();
+        passed = passed && !inactiveEngine.isAudioRunning();
         mixer.setLookAndFeel(nullptr);
         return passed;
     }

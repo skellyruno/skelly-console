@@ -4,7 +4,7 @@ namespace skelly
 {
     MasterSectionComponent::MasterSectionComponent(AudioEngine& engineRef) : engine(engineRef)
     {
-        dawStatusLabel.setText("INPUT OFF  /  AUDIO MENU", juce::dontSendNotification);
+        dawStatusLabel.setText("INPUT OFF  /  INTERFACE", juce::dontSendNotification);
         dawStatusLabel.setJustificationType(juce::Justification::centredLeft);
         dawStatusLabel.setFont(juce::FontOptions(11.0f));
         dawStatusLabel.setColour(juce::Label::backgroundColourId, palette::bgBay);
@@ -95,6 +95,10 @@ namespace skelly
         g.fillRoundedRectangle(body, 7.0f);
         g.setColour(palette::borderLight);
         g.drawRoundedRectangle(body, 7.0f, 1.0f);
+        g.setColour(juce::Colours::white.withAlpha(0.15f));
+        g.drawHorizontalLine(2, body.getX() + 7.0f, body.getRight() - 7.0f);
+        if (auto* lf = dynamic_cast<SkellyLookAndFeel*>(&getLookAndFeel()))
+            lf->drawHexScrew(g, body.getRight() - 11.0f, body.getY() + 11.0f, 6.0f);
         g.setColour(palette::textPrimary);
         g.setFont(juce::FontOptions(12.0f, juce::Font::bold));
         g.drawText("MONITOR OUTPUT", 10, 7, getWidth() - 20, 18, juce::Justification::centredLeft);
@@ -201,7 +205,7 @@ namespace skelly
 
         if (!engine.isAudioRunning())
         {
-            dawStatusLabel.setText("INPUT OFF  /  AUDIO MENU", juce::dontSendNotification);
+            dawStatusLabel.setText("INPUT OFF  /  INTERFACE", juce::dontSendNotification);
             dawStatusLabel.setColour(juce::Label::textColourId, palette::textSecondary);
         }
         else if (engine.isDawConnected())
