@@ -26,6 +26,17 @@ namespace skelly
         }
         g.setColour(palette::borderLight.withAlpha(0.68f));
         g.drawRoundedRectangle(box.reduced(7.0f), 3.0f, 0.75f);
+        g.setColour(palette::textMuted);
+        g.setFont(juce::FontOptions(8.5f, juce::Font::bold));
+        g.drawText("EXPANSION BAY", 9, 13, getWidth() - 18, 14, juce::Justification::centred);
+        for (int i = 0; i < kNumConsoleChannels; ++i)
+        {
+            const float mid = static_cast<float>(getWidth()) / 2.0f;
+            g.setColour(i < kNumConsoleChannels - remaining ? palette::iceCyan.withAlpha(0.57f)
+                                                          : palette::borderLight);
+            g.fillRoundedRectangle(mid - 31.0f + 8.0f * static_cast<float>(i),
+                                   static_cast<float>(getHeight() - 25), 5.0f, 2.5f, 0.6f);
+        }
         const auto cy = getHeight() / 2 - 32;
         const auto cx = getWidth() / 2;
         g.setColour(palette::bgPanel);
@@ -37,7 +48,7 @@ namespace skelly
         g.drawText("+", cx - 15, cy - 30, 30, 28, juce::Justification::centred);
         g.setColour(palette::textPrimary);
         g.setFont(juce::FontOptions(12.0f, juce::Font::bold));
-        g.drawText("ADD INPUT", 6, cy + 9, getWidth() - 12, 17, juce::Justification::centred);
+        g.drawText("ADD INPUT STRIP", 6, cy + 9, getWidth() - 12, 17, juce::Justification::centred);
         g.setColour(palette::textMuted);
         g.setFont(juce::FontOptions(10.0f));
         g.drawText(juce::String(remaining) + (remaining == 1 ? " SLOT FREE" : " SLOTS FREE"),
@@ -60,6 +71,18 @@ namespace skelly
         rackViewport.setScrollBarThickness(9);
         addAndMakeVisible(rackViewport);
         rackStatus.setFont(juce::FontOptions(10.0f, juce::Font::bold));
+        rackStatus.setComponentID("rack-range");
+        rackStatus.setTooltip("Shows which input strips are in view");
+        rackLeft.setComponentID("rack-left");
+        rackRight.setComponentID("rack-right");
+        rackLeft.setTitle("Previous input strip");
+        rackRight.setTitle("Next input strip");
+        rackLeft.setTooltip("Scroll left one input strip");
+        rackRight.setTooltip("Scroll right one input strip");
+        rackLeft.onClick = [this]() { moveRack(-1); };
+        rackRight.onClick = [this]() { moveRack(1); };
+        addChildComponent(rackLeft);
+        addChildComponent(rackRight);
         rackStatus.setColour(juce::Label::textColourId, palette::textSecondary);
         addAndMakeVisible(rackStatus);
         for (int i = 0; i < kNumConsoleChannels; ++i)
@@ -90,7 +113,10 @@ namespace skelly
         engine.getChannel(next).setName(prefix + juce::String(highest + 1));
         engine.setActiveChannelCount(next + 1);
         layoutRack();
-        rackViewport.setViewPosition(rack.getWidth(), 0);
+        const auto strip = strips[static_cast<size_t>(next)]->getBounds();
+        const int visible = rackViewport.getMaximumVisibleWidth();
+        rackViewport.setViewPosition(juce::jmax(0, strip.getRight() + 3 - visible), 0);
+        updateRackStatus();
     }
 
     void MainComponent::rebuildChassisCache()
@@ -139,6 +165,8 @@ namespace skelly
         r.removeFromRight(8);
 
         auto rackBar = r.removeFromTop(compact ? 19 : 25);
+        rackRight.setBounds(rackBar.removeFromRight(26).reduced(1, 0));
+        rackLeft.setBounds(rackBar.removeFromRight(26).reduced(1, 0));
         rackStatus.setBounds(rackBar.reduced(4, 0));
         rackViewport.setBounds(r.withTrimmedTop(4));
         layoutRack();
@@ -177,15 +205,46 @@ namespace skelly
             addPanel.setBounds(juce::Rectangle<int>(active * stripW, 0, stripW, height).reduced(3, 2));
             addPanel.repaint();
         }
-        rackStatus.setText("INPUTS   /   " + juce::String(active) + " OF "
-                           + juce::String(kNumConsoleChannels) + (scroll ? "   /   SCROLL FOR MORE" : ""),
-                           juce::dontSendNotification);
+        rackLeft.setVisible(scroll);
+        rackRight.setVisible(scroll);
+        updateRackStatus();
+    }
+
+    void MainComponent::moveRack(int direction)
+    {
+        const int width = juce::jmax(1, strips[0]->getWidth() + 6);
+        const int x = rackViewport.getViewPositionX();
+        const int target = direction > 0 ? ((x / width) + 1) * width : ((juce::jmax(0, x - 1)) / width) * width;
+        rackViewport.setViewPosition(target, 0);
+        updateRackStatus();
+    }
+
+    void MainComponent::updateRackStatus()
+    {
+        const auto current = rackViewport.getViewArea();
+        const int active = engine.getActiveChannelCount();
+        int first = active, last = -1;
+        for (int i = 0; i < active; ++i)
+        {
+            const auto box = strips[static_cast<size_t>(i)]->getBounds();
+            const auto exposed = box.getIntersection(current).getWidth();
+            if (exposed * 2 >= box.getWidth() && exposed > 0) { first = juce::jmin(first, i); last = i; }
+        }
+        const bool overflow = rack.getWidth() > rackViewport.getWidth();
+        rackLeft.setEnabled(current.getX() > 0);
+        rackRight.setEnabled(current.getRight() < rack.getWidth());
+        auto label = juce::String("INPUTS   /   ") + juce::String(active) + " OF " + juce::String(kNumConsoleChannels);
+        if (overflow && last >= first)
+            label += "   /   VIEW " + juce::String(first + 1).paddedLeft('0', 2)
+                   + "-" + juce::String(last + 1).paddedLeft('0', 2);
+        rackStatus.setText(label, juce::dontSendNotification);
     }
 
     void MainComponent::timerCallback()
     {
         if (engine.getActiveChannelCount() != lastActive)
             layoutRack();
+        else if (rackRight.isVisible()) updateRackStatus();
         topBar.refreshTelemetry();
         for (auto& strip : strips)
             if (strip->isVisible())

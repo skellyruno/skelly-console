@@ -5,15 +5,21 @@
 
 namespace skelly
 {
-    class PluginSlotComponent final : public juce::Component
+    class PluginSlotComponent final : public juce::Component, public juce::SettableTooltipClient
     {
     public:
         std::function<void()> onLeftClick;
         std::function<void()> onRightClick;
         juce::String emptyCaption { "+ ADD VST3" };
+        int slotNumber = 0;
 
         explicit PluginSlotComponent(bool isMonitorSlot = false)
-            : monitorStyle(isMonitorSlot) { setWantsKeyboardFocus(true); }
+            : monitorStyle(isMonitorSlot)
+        {
+            setWantsKeyboardFocus(true);
+            setMouseCursor(juce::MouseCursor::PointingHandCursor);
+            setTooltip("Add a VST3 effect");
+        }
 
         bool keyPressed(const juce::KeyPress& key) override
         {
@@ -38,7 +44,9 @@ namespace skelly
             if (pluginName != name || isLoaded != loaded || isBypassed != bypassed)
             {
                 pluginName = name;
-                setDescription(loaded ? name + (bypassed ? " (bypassed)" : " (active)") : "Empty VST3 slot");
+                const auto description = loaded ? name + (bypassed ? " (bypassed)" : " (active)") : "Empty VST3 slot";
+                setDescription(description);
+                setTooltip(loaded ? description + " | Right-click for options" : "Add a VST3 effect");
                 isLoaded   = loaded;
                 isBypassed = bypassed;
                 repaint();
@@ -53,7 +61,13 @@ namespace skelly
             g.fillRoundedRectangle(r, 2.5f);
 
             const auto accent = monitorStyle ? palette::iceCyan : palette::emerald;
-            g.setColour(isLoaded ? (isBypassed ? palette::borderLight : accent.withAlpha(0.55f))
+            if (isLoaded)
+            {
+                g.setGradientFill(juce::ColourGradient(palette::bgPanel.brighter(0.12f), 0.0f, r.getY(),
+                                  palette::bgBay, 0.0f, r.getBottom(), false));
+                g.fillRoundedRectangle(r, 2.5f);
+            }
+            g.setColour(isLoaded ? (isBypassed ? palette::borderLight : accent.withAlpha(0.40f))
                                  : palette::borderDark);
             if (hasKeyboardFocus(false) || isMouseOver()) g.setColour(accent);
             g.drawRoundedRectangle(r, 3.0f, 1.0f);
@@ -76,8 +90,17 @@ namespace skelly
             // Plugin name
             g.setColour(isBypassed ? palette::textSecondary : palette::textPrimary);
             g.setFont(juce::FontOptions(11.0f, juce::Font::bold));
-            g.drawText(pluginName,
-                       getLocalBounds().withTrimmedLeft(15).withTrimmedRight(4),
+            auto titleBox = getLocalBounds().withTrimmedLeft(15).withTrimmedRight(4);
+            if (slotNumber > 0 && getWidth() > 97)
+            {
+                const auto index = titleBox.removeFromRight(19);
+                g.setFont(juce::FontOptions(9.0f, juce::Font::bold));
+                g.setColour(palette::textMuted);
+                g.drawText(juce::String(slotNumber).paddedLeft('0', 2), index, juce::Justification::centredRight);
+                g.setFont(juce::FontOptions(11.0f, juce::Font::bold));
+                g.setColour(isBypassed ? palette::textSecondary : palette::textPrimary);
+            }
+            g.drawText(pluginName, titleBox,
                        juce::Justification::centredLeft, true);
         }
 

@@ -22,8 +22,8 @@ namespace skelly
 
         AudioEngine& engine;
 
-        juce::Rectangle<int> fxHeader, routingHeader, outputHeader, peakBay;
-        juce::Label peakReadout;
+        juce::Rectangle<int> fxHeader, routingHeader, outputHeader, peakBay, levelPlate;
+        juce::Label peakReadout, leftReadout, rightReadout, ceilingReadout;
         unsigned visibleSlots = 0;
         void updateMonitorRows();
         juce::Label dawStatusLabel;

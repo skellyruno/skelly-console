@@ -18,7 +18,7 @@ namespace skelly
     private:
         void showFileMenu();
         void openAudioSettingsModal();
-        void showAudioMenu();
+        void showAudioMenu(juce::Component* anchor = nullptr);
 
         AudioEngine& engine;
 

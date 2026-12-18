@@ -16,10 +16,13 @@ namespace skelly
         void paint(juce::Graphics& g) override;
         void resized() override;
         void refreshTelemetry();
+        static constexpr bool useCondensedFxBank(int height, int visibleSlots) noexcept
+        { return height < 360 && visibleSlots > 2; }
 
     private:
         void showPluginMenuForSlot(int slotIdx, bool isMonitorSlot);
         void showMonitorFxPopup();
+        void showPrintFxBank();
 
         AudioEngine& engine;
         int chIndex = 0;
@@ -35,7 +38,9 @@ namespace skelly
         juce::Rectangle<int> faderScale;
         unsigned visibleSlots = 0;
         void updatePrintRows();
-        juce::Rectangle<int> printHeader, gainCaption, panHeader;
+        juce::Rectangle<int> printHeader, gainCaption, panHeader, preCaption, cueWell, stripStatus;
+        juce::TextButton fxBank { "PRINT FX BANK" };
+        int lastCueState = -1;
         juce::String lastStripName;
 
         juce::TextButton monitorButton { "MONITOR" };

@@ -18,6 +18,16 @@ namespace skelly
             if (value != tint) { tint = value; repaint(); }
         }
 
+        void clear() noexcept
+        {
+            const bool changed = lastDrawn > 0 || marker >= 0;
+            lastDrawn = 0;
+            smoothed = 0.0f;
+            marker = -1;
+            heldUntil = 0.0;
+            if (changed) repaint();
+        }
+
         void setLevelLinear(float peakLinear) noexcept
         {
             // Fast attack, smooth hardware-style decay
@@ -27,7 +37,17 @@ namespace skelly
                 smoothed = smoothed * 0.84f + peakLinear * 0.16f;
 
             const int newSegments = segmentsFor(smoothed);
-            if (newSegments != lastDrawn)
+            const auto now = juce::Time::getMillisecondCounterHiRes();
+            const int instantaneous = segmentsFor(peakLinear) - 1;
+            const auto oldMarker = marker;
+            if (instantaneous >= 0 && instantaneous >= marker)
+            {
+                marker = instantaneous;
+                heldUntil = now + 720.0;
+            }
+            else if (now >= heldUntil)
+                marker = -1;
+            if (newSegments != lastDrawn || oldMarker != marker)
             {
                 lastDrawn = newSegments;
                 repaint();
@@ -52,17 +72,28 @@ namespace skelly
                 const bool lit = (i < litSegs);
                 g.setColour(lit ? col : palette::borderLight.withAlpha(0.56f));
 
+                juce::Rectangle<float> cell;
                 if (isVertical)
                 {
                     const float segH = r.getHeight() / static_cast<float>(numSegs);
                     const float sy = r.getBottom() - static_cast<float>(i + 1) * segH;
-                    g.fillRect(r.getX() + 1.0f, sy + 1.0f, r.getWidth() - 2.0f, juce::jmax(1.5f, segH - 1.8f));
+                    const auto gap = juce::jmin(1.6f, segH * 0.29f);
+                    cell = { r.getX() + 1.0f, sy + gap * 0.5f, r.getWidth() - 2.0f, segH - gap };
                 }
                 else
                 {
                     const float segW = r.getWidth() / static_cast<float>(numSegs);
                     const float sx = r.getX() + static_cast<float>(i) * segW;
-                    g.fillRect(sx + 1.0f, r.getY() + 1.0f, juce::jmax(1.5f, segW - 1.8f), r.getHeight() - 2.0f);
+                    const auto gap = juce::jmin(1.6f, segW * 0.29f);
+                    cell = { sx + gap * 0.5f, r.getY() + 1.0f, segW - gap, r.getHeight() - 2.0f };
+                }
+                if (!lit && i == marker)
+                    g.setColour(col.interpolatedWith(palette::textPrimary, 0.33f));
+                g.fillRoundedRectangle(cell, 0.55f);
+                if (lit && cell.getHeight() >= 3.6f)
+                {
+                    g.setColour(juce::Colours::white.withAlpha(0.18f));
+                    g.fillRect(cell.withHeight(0.65f).reduced(1.0f, 0.0f));
                 }
             }
         }
@@ -72,6 +103,8 @@ namespace skelly
         float smoothed  = 0.0f;
         juce::Colour tint = palette::emerald;
         int lastDrawn = -1;
+        int marker = -1;
+        double heldUntil = 0.0;
         int segmentCount() const noexcept { return isVertical ? 28 : 18; }
         int segmentsFor(float value) const noexcept
         {

@@ -1,5 +1,9 @@
 # Changelog — Skelly Console
 
+## 1.6.0 · Console workflow and finishing pass
+
+More legible signal flow, compact FX access, precise rack navigation, and separate L/R peak readouts. Silent startup, default channel pair and session format are preserved. See [the 40-change audit](UI_AUDIT_1_6.md).
+
 ## 1.5.0 · Dark hardware polish
 
 A deeper console finish and clearer separation between the printed path, the cue mix, and monitor output. The input engine, plug-in chains, session format, silent startup, and default Mic/Line pair are unchanged. See [the visual audit](UI_AUDIT_1_5.md) for the 20 before/after fixes and 20 separate refinements. Windows renders cover minimum, default, wide, 125% scale, restored control state, and explicit simulation (no hardware).

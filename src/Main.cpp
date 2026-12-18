@@ -130,11 +130,28 @@ private:
             return stream != nullptr && image.isValid() && image.getWidth() == juce::roundToInt(width * scale)
                 && image.getHeight() == juce::roundToInt(height * scale) && png.writeImageToStream(image, *stream);
         };
+        using Strip = skelly::ChannelStripComponent;
+        static_assert(!Strip::useCondensedFxBank(360, 8) && !Strip::useCondensedFxBank(300, 2)
+                       && Strip::useCondensedFxBank(300, 3) && Strip::useCondensedFxBank(300, 8));
         bool passed = capture("console-wide.png", 4, 1100, 620)
                    && capture("console-compact-eight.png", 8, 680, 410)
-                   && capture("console-minimum.png", 8, 640, 380)
-                   && capture("console-studio-default.png", 2, 700, 565)
-                   && capture("console-studio-125.png", 2, 700, 565, 1.25f);
+                   && capture("console-minimum.png", 8, 640, 380);
+        auto* next = dynamic_cast<juce::TextButton*>(mixer.findChildWithID("rack-right"));
+        auto* previous = dynamic_cast<juce::TextButton*>(mixer.findChildWithID("rack-left"));
+        const auto* range = dynamic_cast<const juce::Label*>(mixer.findChildWithID("rack-range"));
+        passed = passed && next != nullptr && previous != nullptr && range != nullptr;
+        if (passed)
+        {
+            const auto before = range->getText();
+            passed = next->isEnabled() && !previous->isEnabled() && before.contains("VIEW 01-");
+            next->onClick();
+            passed = passed && previous->isEnabled() && range->getText().contains("VIEW 02-")
+                     && capture("console-rack-paged.png", 8, 640, 380);
+            previous->onClick();
+            passed = passed && range->getText() == before;
+        }
+        passed = passed && capture("console-studio-default.png", 2, 700, 565)
+                        && capture("console-studio-125.png", 2, 700, 565, 1.25f);
         inactiveEngine.getChannel(0).setInputGainDb(5.5f);
         inactiveEngine.getChannel(0).setFaderDb(-8.0f);
         inactiveEngine.getChannel(0).setMonitorEnabled(false);

@@ -29,6 +29,7 @@ namespace skelly
     TopBarComponent::InterfaceDisplay::InterfaceDisplay() : juce::Button("Audio interface")
     {
         setTitle("Audio interface selector");
+        setMouseCursor(juce::MouseCursor::PointingHandCursor);
         setWantsKeyboardFocus(true);
     }
 
@@ -71,6 +72,10 @@ namespace skelly
         g.drawVerticalLine(right.getX(), well.getY() + 6.0f, well.getBottom() - 6.0f);
         g.setColour(mode == 0 ? palette::textMuted : led);
         g.setFont(juce::FontOptions(10.0f, juce::Font::bold));
+        const auto info = right.toFloat().reduced(2.0f, 2.0f);
+        g.setColour(led.withAlpha(mode == 0 ? 0.06f : 0.10f));
+        g.fillRoundedRectangle(info, 2.0f);
+        g.setColour(mode == 0 ? palette::textSecondary : led);
         g.drawFittedText(timing, right.reduced(3, 2), juce::Justification::centred, 2);
         g.setColour(palette::textSecondary);
         g.setFont(juce::FontOptions(9.0f, juce::Font::bold));
@@ -102,7 +107,7 @@ namespace skelly
         redoButton.onClick = [this]() { engine.redo(); };
         addAndMakeVisible(redoButton);
 
-        devicePill.onClick = [this]() { showAudioMenu(); };
+        devicePill.onClick = [this]() { showAudioMenu(&devicePill); };
         devicePill.setTooltip("Audio is off on launch. Choose hardware, simulation or stop.");
         addAndMakeVisible(devicePill);
 
@@ -117,7 +122,8 @@ namespace skelly
 
         scanButton.onClick = [this]()
         {
-            scanButton.setButtonText("SCANNING...");
+            scanButton.setButtonText("SCANNING");
+            scanButton.setTooltip("Searching installed VST3 effects");
             auto self = juce::Component::SafePointer<TopBarComponent>(this);
             scanButton.setEnabled(false);
             engine.scanVst3Plugins([self](int count)
@@ -126,13 +132,14 @@ namespace skelly
                 {
                     self->scanButton.setButtonText("VST3 (" + juce::String(count) + ")");
                     self->scanButton.setEnabled(true);
+                    self->scanButton.setTooltip(juce::String(count) + " effects found. Click to rescan.");
                 }
             });
         };
         scanButton.setTooltip("Scan installed VST3 effects");
         addAndMakeVisible(scanButton);
 
-        audioButton.onClick = [this]() { showAudioMenu(); };
+        audioButton.onClick = [this]() { showAudioMenu(&audioButton); };
         audioButton.setTooltip("Select hardware, simulation or stop");
         addAndMakeVisible(audioButton);
     }
@@ -269,16 +276,21 @@ namespace skelly
         });
     }
 
-    void TopBarComponent::showAudioMenu()
+    void TopBarComponent::showAudioMenu(juce::Component* anchor)
     {
         juce::PopupMenu menu;
+        if (anchor == nullptr) anchor = &devicePill;
         menu.addSectionHeader("Audio input");
+       #if JUCE_ASIO
         menu.addItem(1, "Enable hardware input (WASAPI / ASIO)");
+       #else
+        menu.addItem(1, "Enable hardware input (WASAPI)");
+       #endif
         menu.addItem(2, "Start simulated input (test tone)");
         menu.addItem(3, "Stop audio", engine.isAudioRunning());
         menu.addItem(4, "Hardware device settings", engine.isAudioRunning() && !engine.isSimulatedMode());
         auto self = juce::Component::SafePointer<TopBarComponent>(this);
-        menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(devicePill), [self](int selected)
+        menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(anchor), [self](int selected)
         {
             if (self == nullptr) return;
             if (selected == 1)
@@ -305,7 +317,7 @@ namespace skelly
 
         juce::DialogWindow::LaunchOptions opts;
         opts.content.setOwned(selector.release());
-        opts.dialogTitle = "Skelly Console — Hardware Audio Interface (ASIO / WASAPI)";
+        opts.dialogTitle = "Skelly Console | Hardware Audio Interface";
         opts.dialogBackgroundColour = palette::bgStrip;
         opts.escapeKeyTriggersCloseButton = true;
         opts.useNativeTitleBar = true;

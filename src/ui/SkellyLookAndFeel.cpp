@@ -158,6 +158,11 @@ namespace skelly
         pointer.addRoundedRectangle(-1.05f, -capR * 0.75f, 2.1f, capR * 0.45f, 0.65f);
         g.setColour(palette::textPrimary.withAlpha(0.91f));
         g.fillPath(pointer, juce::AffineTransform::rotation(angle).translated(centre.x, centre.y));
+        if (slider.hasKeyboardFocus(true))
+        {
+            g.setColour(palette::iceCyan.withAlpha(0.65f));
+            g.drawEllipse(bounds.withSizeKeepingCentre(radius * 2.0f, radius * 2.0f), 0.8f);
+        }
     }
 
     void SkellyLookAndFeel::drawLinearSlider(juce::Graphics& g, int x, int y, int width, int height,
@@ -172,6 +177,12 @@ namespace skelly
             g.fillRoundedRectangle(static_cast<float>(x) + 4.0f, trackY, static_cast<float>(width) - 8.0f, 6.0f, 3.0f);
             g.setColour(palette::borderLight);
             g.drawRoundedRectangle(static_cast<float>(x) + 4.0f, trackY, static_cast<float>(width) - 8.0f, 6.0f, 3.0f, 1.0f);
+            const auto centreTick = slider.getPositionOfValue(0.0);
+            g.setColour(palette::textMuted.withAlpha(0.56f));
+            g.drawVerticalLine(juce::roundToInt(centreTick), cy - 5.5f, cy + 5.5f);
+            g.setColour(slider.findColour(juce::Slider::trackColourId).withAlpha(0.70f));
+            g.fillRect(juce::jmin(centreTick, sliderPos), cy - 0.6f,
+                       std::abs(sliderPos - centreTick), 1.2f);
 
             juce::Rectangle<float> thumb(sliderPos - 7.0f, cy - 8.0f, 14.0f, 16.0f);
             g.setColour(juce::Colours::black.withAlpha(0.75f));
@@ -204,7 +215,11 @@ namespace skelly
         g.setColour(accent.withAlpha(0.53f));
         g.drawHorizontalLine(juce::roundToInt(zeroY), cx - 19.0f, cx + 19.0f);
 
-        const float capW = juce::jmin(28.0f, static_cast<float>(width) - 2.0f);
+        const float capW = juce::jmin(31.0f, static_cast<float>(width) - 2.0f);
+        const auto travelY = static_cast<float>(y) + 6.0f;
+        g.setColour(palette::textMuted.withAlpha(0.30f));
+        g.drawHorizontalLine(juce::roundToInt(travelY), cx - 3.0f, cx + 3.0f);
+        g.drawHorizontalLine(y + height - 6, cx - 3.0f, cx + 3.0f);
         const float capH = juce::jlimit(12.0f, 28.0f, static_cast<float>(height) * 0.34f);
         juce::Rectangle<float> cap(cx - capW * 0.5f, sliderPos - capH * 0.5f, capW, capH);
 
@@ -243,6 +258,11 @@ namespace skelly
         g.fillRect(cap.getX() + 2.0f, cap.getCentreY() - 3.0f, cap.getWidth() - 4.0f, 6.0f);
         g.setColour(accent);
         g.fillRect(cap.getX() + 4.0f, cap.getCentreY() - 0.85f, cap.getWidth() - 8.0f, 1.7f);
+        if (slider.hasKeyboardFocus(true))
+        {
+            g.setColour(palette::iceCyan.withAlpha(0.72f));
+            g.drawRoundedRectangle(cap.expanded(1.0f), 4.0f, 0.9f);
+        }
     }
 
     void SkellyLookAndFeel::drawButtonBackground(juce::Graphics& g, juce::Button& button,
@@ -265,6 +285,11 @@ namespace skelly
         g.drawRoundedRectangle(body, 3.5f, 0.8f);
         g.setColour(juce::Colours::white.withAlpha(isDown ? 0.065f : 0.12f));
         g.drawHorizontalLine(juce::roundToInt(body.getY()) + 1, body.getX() + 3.0f, body.getRight() - 3.0f);
+        if (isHovered && button.isEnabled())
+        {
+            g.setColour(palette::iceCyan.withAlpha(0.24f));
+            g.drawRoundedRectangle(body.reduced(0.8f), 2.5f, 0.7f);
+        }
         if (on)
         {
             auto lamp = body.withSizeKeepingCentre(juce::jmin(26.0f, body.getWidth() * 0.55f), 1.6f)
@@ -291,6 +316,11 @@ namespace skelly
         g.setGradientFill(finish);
         g.fillRoundedRectangle(face, 6.0f);
         g.setColour(palette::borderLight.withAlpha(inset ? 0.66f : 0.9f));
+        if (!inset)
+        {
+            g.drawHorizontalLine(juce::roundToInt(face.getBottom()) - 3, face.getX() + 8.0f, face.getRight() - 8.0f);
+            g.drawVerticalLine(juce::roundToInt(face.getX()) + 2, face.getY() + 7.0f, face.getBottom() - 7.0f);
+        }
         g.drawRoundedRectangle(face, 6.0f, 0.75f);
         g.setColour(juce::Colours::white.withAlpha(inset ? 0.065f : 0.115f));
         g.drawHorizontalLine(juce::roundToInt(face.getY()) + 1, face.getX() + 7.0f, face.getRight() - 7.0f);

@@ -23,6 +23,8 @@ namespace skelly
         void timerCallback() override;
         void rebuildChassisCache();
         void layoutRack();
+        void updateRackStatus();
+        void moveRack(int direction);
         void addInput(bool line);
         class AddInputPanel final : public juce::Component
         {
@@ -40,6 +42,7 @@ namespace skelly
         juce::Viewport rackViewport;
         juce::TooltipWindow tooltips { this, 650 };
         juce::Label rackStatus;
+        juce::TextButton rackLeft { "<" }, rackRight { ">" };
         int lastActive = -1;
         std::array<std::unique_ptr<ChannelStripComponent>, kNumConsoleChannels> strips;
         AddInputPanel addPanel;

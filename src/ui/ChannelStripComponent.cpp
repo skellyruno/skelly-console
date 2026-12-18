@@ -35,14 +35,16 @@ namespace skelly
         gainValueLabel.setColour(juce::Label::textColourId, palette::textPrimary);
         addAndMakeVisible(gainValueLabel);
 
-        inputMeter.setTitle("Printed input peak");
+        inputMeter.setTitle("Input peak after trim and high-pass, before inserts");
         addAndMakeVisible(inputMeter);
 
         hpf.setClickingTogglesState(true);
-        hpf.setTooltip("80 Hz high-pass filter on the printed input");
+        hpf.setTitle("80 Hz input high-pass filter");
+        hpf.setTooltip("80 Hz high-pass filter before print inserts");
         hpf.onClick = [this]() { engine.getChannel(chIndex).setHpfEnabled(hpf.getToggleState()); };
         addAndMakeVisible(hpf);
         polarity.setClickingTogglesState(true);
+        polarity.setTitle("Input polarity inversion");
         polarity.setTooltip("Invert input polarity");
         polarity.onClick = [this]() { engine.getChannel(chIndex).setPhaseInverted(polarity.getToggleState()); };
         addAndMakeVisible(polarity);
@@ -66,6 +68,7 @@ namespace skelly
         for (int i = 0; i < kMaxPrintInserts; ++i)
         {
             auto& slotComp = printSlotButtons[static_cast<size_t>(i)];
+            slotComp.slotNumber = i + 1;
             slotComp.setTitle("Print effect " + juce::String(i + 1) + ", channel " + juce::String(chIndex + 1));
             slotComp.onLeftClick = [this, i]()
             {
@@ -79,6 +82,10 @@ namespace skelly
             addAndMakeVisible(slotComp);
         }
 
+        fxBank.setTitle("Show the complete print effect bank");
+        fxBank.setTooltip("All eight original insert positions, with effect and bypass state");
+        fxBank.onClick = [this]() { showPrintFxBank(); };
+        addChildComponent(fxBank);
         latencyLabel.setText("NO DELAY", juce::dontSendNotification);
         latencyLabel.setJustificationType(juce::Justification::centredRight);
         latencyLabel.setFont(juce::FontOptions(10.0f, juce::Font::bold));
@@ -114,7 +121,7 @@ namespace skelly
         fader.setTitle("Monitor fader, channel " + juce::String(chIndex + 1));
         addAndMakeVisible(fader);
 
-        faderMeter.setTitle("Monitor channel peak");
+        faderMeter.setTitle("Cue peak after fader and pan");
         addAndMakeVisible(faderMeter);
 
         faderValueLabel.setComponentID("cue-fader-" + juce::String(chIndex));
@@ -150,26 +157,45 @@ namespace skelly
         if (auto* lf = dynamic_cast<SkellyLookAndFeel*>(&getLookAndFeel()))
             lf->drawHexScrew(g, body.getRight() - 11.0f, body.getY() + 11.0f, 5.5f);
         auto& ch = engine.getChannel(chIndex);
-        const bool line = ch.getName().startsWithIgnoreCase("Line");
-        const auto accent = line ? palette::iceCyan : palette::emerald;
+        const bool line = ch.getName().startsWithIgnoreCase("Line ");
+        const bool mic = ch.getName().startsWithIgnoreCase("Mic ");
+        const auto accent = line ? palette::iceCyan : mic ? palette::emerald : palette::textSecondary;
         g.setColour(palette::textPrimary);
         g.setFont(juce::FontOptions(14.0f, juce::Font::bold));
         g.drawText(juce::String(chIndex + 1).paddedLeft('0', 2), 9, 7, 25, 21, juce::Justification::centredLeft);
-        g.setColour(accent.withAlpha(0.86f));
-        g.setFont(juce::FontOptions(10.0f, juce::Font::bold));
-        g.fillRoundedRectangle(34.0f, 11.0f, 34.0f, 13.0f, 2.5f);
-        g.setColour(palette::bgBay);
-        g.drawText(line ? "LINE" : "MIC", 34, 10, 34, 14, juce::Justification::centred);
+        g.setFont(juce::FontOptions(9.5f, juce::Font::bold));
+        const juce::Rectangle<float> type(34.0f, 11.0f, 35.0f, 13.0f);
+        g.setColour(accent.withAlpha(0.10f));
+        g.fillRoundedRectangle(type, 2.0f);
+        g.setColour(accent.withAlpha(0.72f));
+        g.drawRoundedRectangle(type.reduced(0.4f), 2.0f, 0.7f);
+        g.drawText(line ? "LINE" : mic ? "MIC" : "IN", type.toNearestInt(), juce::Justification::centred);
+        if (!stripStatus.isEmpty())
+        {
+            g.setColour(lastCueState == 2 ? palette::crimson : palette::textMuted);
+            g.drawText(lastCueState == 2 ? "MUTED" : lastCueState == 0 ? "CUE OFF" : "",
+                       stripStatus, juce::Justification::centredRight);
+        }
         g.setColour(palette::borderLight);
         g.drawHorizontalLine(28, 8.0f, body.getRight() - 8.0f);
         g.setColour(palette::textMuted);
-        g.drawFittedText("GAIN", gainCaption, juce::Justification::centredLeft, 1, 0.65f);
+        g.drawFittedText("TRIM", gainCaption, juce::Justification::centredLeft, 1, 0.65f);
+        g.setFont(juce::FontOptions(9.0f, juce::Font::bold));
+        g.drawText("PRE", preCaption, juce::Justification::centredLeft);
+        if (!cueWell.isEmpty())
+        {
+            g.setColour(palette::bgBay.withAlpha(0.60f));
+            g.fillRoundedRectangle(cueWell.toFloat(), 3.8f);
+            g.setColour(palette::borderDark);
+            g.drawRoundedRectangle(cueWell.toFloat().reduced(0.4f), 3.8f, 0.8f);
+        }
+        g.setFont(juce::FontOptions(10.0f, juce::Font::bold));
         g.setColour(palette::textSecondary);
         g.drawText("PRINT INSERTS", printHeader, juce::Justification::centredLeft);
         if (!panHeader.isEmpty())
         {
             g.setColour(palette::iceCyan);
-            g.drawText("CUE PAN", panHeader, juce::Justification::centredLeft);
+            g.drawText(getHeight() < 360 ? "PAN" : "CUE PAN", panHeader, juce::Justification::centredLeft);
             const auto value = juce::roundToInt(pan.getValue() * 100.0);
             const auto direction = value == 0 ? juce::String("C") :
                 juce::String(value < 0 ? "L " : "R ") + juce::String(std::abs(value));
@@ -228,19 +254,24 @@ namespace skelly
         gain.removeFromLeft(4);
         polarity.setBounds(gain.removeFromTop(18));
         hpf.setButtonText(compact ? "HPF" : "80 Hz");
-        inputMeter.setBounds(r.removeFromTop(6));
+        auto pre = r.removeFromTop(10);
+        preCaption = pre.removeFromLeft(23);
+        inputMeter.setBounds(pre.reduced(0, 2));
         r.removeFromTop(5);
         printHeader = r.removeFromTop(17);
 
         int count = 0;
         for (int i = 0; i < kMaxPrintInserts; ++i) if (visibleSlots & (1u << i)) ++count;
-        const bool useGrid = compact ? count > 3 : count > 5;
+        const bool useBank = useCondensedFxBank(getHeight(), count);
+        const bool useGrid = compact ? count == 2 : count > 5;
+        fxBank.setVisible(useBank);
+        if (useBank) fxBank.setBounds(r.removeFromTop(19));
         int entry = 0;
         juce::Rectangle<int> row;
         for (int i = 0; i < kMaxPrintInserts; ++i)
         {
             auto& slot = printSlotButtons[static_cast<size_t>(i)];
-            const bool show = (visibleSlots & (1u << i)) != 0;
+            const bool show = !useBank && (visibleSlots & (1u << i)) != 0;
             slot.setVisible(show);
             if (!show) continue;
             if (!useGrid || entry % 2 == 0)
@@ -260,8 +291,16 @@ namespace skelly
         latencyLabel.setBounds(r.removeFromTop(14));
         monFxBadge.setBounds(r.removeFromTop(21));
         r.removeFromTop(compact ? 2 : 5);
-        panHeader = compact ? juce::Rectangle<int>() : r.removeFromTop(14);
-        pan.setBounds(r.removeFromTop(16));
+        if (compact)
+        {
+            panHeader = r.removeFromTop(16);
+            pan.setBounds(panHeader.withTrimmedLeft(25).withTrimmedRight(28));
+        }
+        else
+        {
+            panHeader = r.removeFromTop(14);
+            pan.setBounds(r.removeFromTop(16));
+        }
         r.removeFromTop(4);
 
         scribbleStrip.setBounds(r.removeFromBottom(22));
@@ -275,12 +314,16 @@ namespace skelly
         faderValueLabel.setBounds(r.removeFromBottom(16));
         r.removeFromBottom(3);
 
+        cueWell = r.expanded(2, 1);
         faderScale = r.removeFromLeft(r.getHeight() > 85 ? 22 : 0).reduced(0, 8);
         faderMeter.setBounds(r.removeFromRight(12).reduced(0, 4));
         r.removeFromRight(4);
         fader.setBounds(r);
-        const auto tint = engine.getChannel(chIndex).getName().startsWithIgnoreCase("Line")
-            ? palette::iceCyan : palette::emerald;
+        stripStatus = getWidth() > 146 ? juce::Rectangle<int>(73, 9, getWidth() - 91, 17)
+                                      : juce::Rectangle<int>();
+        const auto name = engine.getChannel(chIndex).getName();
+        const auto tint = name.startsWithIgnoreCase("Line ") ? palette::iceCyan
+            : name.startsWithIgnoreCase("Mic ") ? palette::emerald : palette::textSecondary;
         fader.setColour(juce::Slider::trackColourId, tint);
         gainKnob.setColour(juce::Slider::rotarySliderFillColourId, tint);
         inputMeter.setTint(tint);
@@ -306,8 +349,14 @@ namespace skelly
         faderValueLabel.setText(faderDb <= -59.5 ? "-inf dB" : juce::String(faderDb, 1) + " dB",
                                 juce::dontSendNotification);
         monitorButton.setToggleState(ch.isMonitorEnabled(), juce::dontSendNotification);
-        inputMeter.setLevelLinear(engine.isAudioRunning() ? ch.getInputPeakLinear() : 0.0f);
-        faderMeter.setLevelLinear(engine.isAudioRunning() ? ch.getFaderPeakLinear() : 0.0f);
+        if (engine.isAudioRunning()) inputMeter.setLevelLinear(ch.getInputPeakLinear());
+        else inputMeter.clear();
+        if (engine.isAudioRunning() && ch.isMonitorEnabled() && !ch.isMute())
+            faderMeter.setLevelLinear(ch.getFaderPeakLinear());
+        else faderMeter.clear();
+        const int cueState = ch.isMute() ? 2 : ch.isMonitorEnabled() ? 1 : 0;
+        if (lastCueState != cueState) { lastCueState = cueState; repaint(stripStatus); }
+        fxBank.setButtonText("PRINT FX BANK  " + juce::String(ch.getLoadedPrintCount()) + "/8");
 
         for (int i = 0; i < kMaxPrintInserts; ++i)
         {
@@ -372,6 +421,7 @@ namespace skelly
         }
 
         const auto options = isMonitorSlot ? juce::PopupMenu::Options().withTargetComponent(monFxBadge)
+            : fxBank.isVisible() ? juce::PopupMenu::Options().withTargetComponent(fxBank)
             : juce::PopupMenu::Options().withTargetComponent(printSlotButtons[static_cast<size_t>(slotIdx)]);
         menu.showMenuAsync(options, [this, slotIdx, isMonitorSlot, types](int res)
         {
@@ -402,6 +452,27 @@ namespace skelly
                     else               engine.loadPrintPlugin(chIndex, slotIdx, types[idx]);
                 }
             }
+        });
+    }
+
+    void ChannelStripComponent::showPrintFxBank()
+    {
+        juce::PopupMenu menu;
+        menu.addSectionHeader("PRINT INSERTS");
+        // Ordered physical positions, including unoccupied ones.
+        for (int i = 0; i < kMaxPrintInserts; ++i)
+        {
+            const auto& slot = engine.getChannel(chIndex).getPrintSlot(i);
+            const auto label = juce::String(i + 1).paddedLeft('0', 2) + "  " +
+                (slot.isLoaded() ? slot.getDisplayName() + (slot.bypassed.load() ? "  (bypassed)" : "")
+                                 : juce::String("+ Add VST3"));
+            menu.addItem(i + 1, label);
+        }
+        const auto self = juce::Component::SafePointer<ChannelStripComponent>(this);
+        menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(fxBank), [self](int selected)
+        {
+            if (self != nullptr && selected > 0 && selected <= kMaxPrintInserts)
+                self->showPluginMenuForSlot(selected - 1, false);
         });
     }
 
