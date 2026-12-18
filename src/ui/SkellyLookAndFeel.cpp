@@ -16,6 +16,8 @@ namespace skelly
         setColour(juce::PopupMenu::backgroundColourId, palette::bgPanel);
         setColour(juce::PopupMenu::highlightedBackgroundColourId, palette::emeraldDim);
         setColour(juce::PopupMenu::textColourId, palette::textPrimary);
+        setColour(juce::ScrollBar::thumbColourId, juce::Colour(0xff575a5d));
+        setColour(juce::ScrollBar::trackColourId, palette::bgBay);
 
         loadBlenderHardwareAssets();
     }
@@ -120,10 +122,10 @@ namespace skelly
         const juce::Rectangle<float> cap(centre.x - capR, centre.y - capR, capR * 2.0f, capR * 2.0f);
         g.setColour(juce::Colours::black.withAlpha(0.75f));
         g.fillEllipse(cap.translated(0.0f, capR * 0.14f));
-        juce::ColourGradient bevel(juce::Colour(0xff778691), cap.getX(), cap.getY(),
+        juce::ColourGradient bevel(juce::Colour(0xff666a70), cap.getX(), cap.getY(),
                                     juce::Colour(0xff05080b), cap.getRight(), cap.getBottom(), false);
-        bevel.addColour(0.35, juce::Colour(0xff303d48));
-        bevel.addColour(0.70, juce::Colour(0xff101820));
+        bevel.addColour(0.35, juce::Colour(0xff37393e));
+        bevel.addColour(0.70, juce::Colour(0xff17191d));
         g.setGradientFill(bevel);
         g.fillEllipse(cap);
         for (int ridge = 0; ridge < 32; ++ridge)
@@ -135,16 +137,16 @@ namespace skelly
                        centre.x + u * capR * 0.96f, centre.y + v * capR * 0.96f, 0.75f);
         }
         const auto face = cap.reduced(capR * 0.16f);
-        juce::ColourGradient anodized(juce::Colour(0xff35434f), face.getX(), face.getY(),
-                                     juce::Colour(0xff0d151c), face.getRight(), face.getBottom(), false);
-        anodized.addColour(0.38, juce::Colour(0xff27343f));
+        juce::ColourGradient anodized(juce::Colour(0xff3a3c40), face.getX(), face.getY(),
+                                     juce::Colour(0xff101114), face.getRight(), face.getBottom(), false);
+        anodized.addColour(0.38, juce::Colour(0xff282a2f));
         g.setGradientFill(anodized);
         g.fillEllipse(face);
         g.setColour(juce::Colours::white.withAlpha(0.10f));
         g.drawEllipse(face, 0.7f);
         juce::Path pointer;
         pointer.addRoundedRectangle(-1.05f, -capR * 0.75f, 2.1f, capR * 0.45f, 0.65f);
-        g.setColour(palette::emerald);
+        g.setColour(palette::textPrimary.withAlpha(0.91f));
         g.fillPath(pointer, juce::AffineTransform::rotation(angle).translated(centre.x, centre.y));
     }
 
@@ -208,8 +210,8 @@ namespace skelly
         g.setColour(juce::Colours::black.withAlpha(0.80f));
         g.fillRoundedRectangle(cap.translated(0.0f, 6.0f), 4.0f);
 
-        juce::ColourGradient capGrad(juce::Colour(0xff323d47), cap.getX(), cap.getY(),
-                                     juce::Colour(0xff2c3640), cap.getX(), cap.getBottom(), false);
+        juce::ColourGradient capGrad(juce::Colour(0xff414448), cap.getX(), cap.getY(),
+                                     juce::Colour(0xff282b30), cap.getX(), cap.getBottom(), false);
         capGrad.addColour(0.24, juce::Colour(0xff13181d));
         capGrad.addColour(0.50, juce::Colour(0xff07090b));
         capGrad.addColour(0.76, juce::Colour(0xff161c22));
@@ -234,33 +236,53 @@ namespace skelly
     }
 
     void SkellyLookAndFeel::drawButtonBackground(juce::Graphics& g, juce::Button& button,
-                                                 const juce::Colour& backgroundColour,
+                                                 const juce::Colour& colour,
                                                  bool isHovered, bool isDown)
     {
-        auto r = button.getLocalBounds().toFloat().reduced(0.5f);
-        auto topCol = backgroundColour.brighter(isDown ? 0.04f : (isHovered ? 0.14f : 0.08f));
-        auto botCol = backgroundColour.darker(isDown ? 0.05f : 0.22f);
-
-        g.setGradientFill(juce::ColourGradient(topCol, r.getX(), r.getY(), botCol, r.getX(), r.getBottom(), false));
-        g.fillRoundedRectangle(r, 4.0f);
-
-        // Top 1px specular keycap bevel
-        g.setColour(juce::Colours::white.withAlpha(isDown ? 0.03f : 0.09f));
-        g.drawHorizontalLine(static_cast<int>(r.getY()) + 1, r.getX() + 3.0f, r.getRight() - 3.0f);
-
-        // Soft under-key emerald glow when toggled on
-        if (button.getToggleState())
+        auto outer = button.getLocalBounds().toFloat().reduced(0.5f);
+        if (outer.isEmpty()) return;
+        const bool on = button.getToggleState();
+        const auto state = colour.interpolatedWith(palette::bgPanel, 0.72f);
+        const auto top = state.brighter(isHovered ? 0.19f : 0.10f);
+        auto body = outer.translated(0.0f, isDown ? 0.85f : 0.0f).reduced(0.6f);
+        g.setColour(juce::Colours::black.withAlpha(0.65f));
+        g.fillRoundedRectangle(outer.withTrimmedTop(1.5f), 3.5f);
+        g.setGradientFill(juce::ColourGradient(top, body.getX(), body.getY(),
+            palette::bgBay.interpolatedWith(state, 0.30f), body.getX(), body.getBottom(), false));
+        g.fillRoundedRectangle(body, 3.5f);
+        const bool focus = button.hasKeyboardFocus(false);
+        g.setColour(focus ? palette::textSecondary : palette::borderLight.withAlpha(button.isEnabled() ? 0.9f : 0.48f));
+        g.drawRoundedRectangle(body, 3.5f, 0.8f);
+        g.setColour(juce::Colours::white.withAlpha(isDown ? 0.065f : 0.12f));
+        g.drawHorizontalLine(juce::roundToInt(body.getY()) + 1, body.getX() + 3.0f, body.getRight() - 3.0f);
+        if (on)
         {
-            g.setColour(palette::emerald.withAlpha(0.22f));
-            g.fillRoundedRectangle(r.reduced(1.5f), 3.0f);
-            g.setColour(palette::emerald.withAlpha(0.85f));
-            g.drawRoundedRectangle(r, 4.0f, 1.1f);
+            auto lamp = body.withSizeKeepingCentre(juce::jmin(26.0f, body.getWidth() * 0.55f), 1.6f)
+                            .withY(body.getBottom() - 3.1f);
+            g.setColour(palette::emerald.withAlpha(0.18f));
+            g.fillRoundedRectangle(lamp.expanded(1.8f, 1.1f), 1.2f);
+            g.setColour(palette::emerald.withAlpha(0.82f));
+            g.fillRoundedRectangle(lamp, 0.8f);
         }
-        else
-        {
-            g.setColour(isHovered ? palette::borderLight.brighter(0.25f) : palette::borderLight);
-            g.drawRoundedRectangle(r, 4.0f, 1.0f);
-        }
+    }
+
+    void SkellyLookAndFeel::drawRackPanel(juce::Graphics& g, juce::Rectangle<float> body, bool inset)
+    {
+        if (body.isEmpty()) return;
+        g.setColour(juce::Colours::black.withAlpha(0.60f));
+        g.fillRoundedRectangle(body.withTrimmedTop(1.4f), 6.5f);
+        auto face = body.reduced(0.7f);
+        const auto top = juce::Colour(inset ? 0xff131517 : 0xff222428);
+        const auto base = juce::Colour(inset ? 0xff0c0d0f : 0xff111215);
+        juce::ColourGradient finish(top, face.getX() + face.getWidth() * 0.26f, face.getY(),
+                                    base, face.getRight(), face.getBottom(), false);
+        finish.addColour(0.20, juce::Colour(inset ? 0xff101214 : 0xff1a1c20));
+        g.setGradientFill(finish);
+        g.fillRoundedRectangle(face, 6.0f);
+        g.setColour(palette::borderLight.withAlpha(inset ? 0.66f : 0.9f));
+        g.drawRoundedRectangle(face, 6.0f, 0.75f);
+        g.setColour(juce::Colours::white.withAlpha(inset ? 0.065f : 0.115f));
+        g.drawHorizontalLine(juce::roundToInt(face.getY()) + 1, face.getX() + 7.0f, face.getRight() - 7.0f);
     }
 
     void SkellyLookAndFeel::drawHexScrew(juce::Graphics& g, float cx, float cy, float d) const
@@ -273,7 +295,7 @@ namespace skelly
         const float r = d * 0.5f;
         g.setColour(juce::Colour(0xff030405));
         g.fillEllipse(cx - r - 0.8f, cy - r - 0.8f, d + 1.6f, d + 1.6f);
-        juce::ColourGradient sg(juce::Colour(0xff2c353d), cx - r, cy - r, juce::Colour(0xff0b0e11), cx + r, cy + r, false);
+        juce::ColourGradient sg(juce::Colour(0xff383b40), cx - r, cy - r, juce::Colour(0xff0b0e11), cx + r, cy + r, false);
         g.setGradientFill(sg);
         g.fillEllipse(cx - r, cy - r, d, d);
         g.setColour(juce::Colour(0xff06080a));

@@ -22,14 +22,14 @@ namespace skelly
     void TopBarComponent::InterfaceDisplay::paintButton(juce::Graphics& g, bool hover, bool pressed)
     {
         auto bezel = getLocalBounds().toFloat().reduced(0.5f);
-        g.setGradientFill(juce::ColourGradient(juce::Colour(0xff44515a), 0.0f, bezel.getY(),
-            juce::Colour(0xff11181d), 0.0f, bezel.getBottom(), false));
+        g.setGradientFill(juce::ColourGradient(juce::Colour(0xff3c3f45), 0.0f, bezel.getY(),
+            juce::Colour(0xff121416), 0.0f, bezel.getBottom(), false));
         g.fillRoundedRectangle(bezel, 5.0f);
         g.setColour(hover || hasKeyboardFocus(false) ? palette::iceCyan.withAlpha(0.75f) : palette::borderLight);
         g.drawRoundedRectangle(bezel, 5.0f, 0.9f);
         auto well = bezel.reduced(2.7f);
-        g.setGradientFill(juce::ColourGradient(juce::Colour(0xff070d12), 0.0f, well.getY(),
-            pressed ? juce::Colour(0xff081017) : juce::Colour(0xff17242c), 0.0f, well.getBottom(), false));
+        g.setGradientFill(juce::ColourGradient(juce::Colour(0xff080a0b), 0.0f, well.getY(),
+            pressed ? juce::Colour(0xff081017) : juce::Colour(0xff15191c), 0.0f, well.getBottom(), false));
         g.fillRoundedRectangle(well, 3.0f);
         g.setColour(juce::Colours::white.withAlpha(0.14f));
         g.drawHorizontalLine(static_cast<int>(bezel.getY()) + 1, bezel.getX() + 4.0f, bezel.getRight() - 4.0f);
@@ -108,8 +108,8 @@ namespace skelly
     void TopBarComponent::paint(juce::Graphics& g)
     {
         const auto r = getLocalBounds().toFloat();
-        g.setGradientFill(juce::ColourGradient(juce::Colour(0xff29353d), 0.0f, 0.0f,
-            juce::Colour(0xff0e151a), 0.0f, r.getBottom(), false));
+        g.setGradientFill(juce::ColourGradient(juce::Colour(0xff232529), 0.0f, 0.0f,
+            juce::Colour(0xff101113), 0.0f, r.getBottom(), false));
         g.fillAll();
         g.setColour(juce::Colours::white.withAlpha(0.12f));
         g.drawHorizontalLine(1, 0.0f, r.getRight());
@@ -175,7 +175,8 @@ namespace skelly
         const int dsp = engine.isAudioRunning() ? juce::roundToInt(engine.getDspLoadPercent()) : 0;
         dspLabel.setText("DSP " + juce::String(dsp) + "%", juce::dontSendNotification);
         dspLabel.setColour(juce::Label::textColourId,
-                           dsp > 75 ? palette::crimson : (dsp > 45 ? palette::amber : palette::emerald));
+                           !engine.isAudioRunning() ? palette::textMuted :
+                           (dsp > 75 ? palette::crimson : (dsp > 45 ? palette::amber : palette::emerald)));
     }
 
     void TopBarComponent::showFileMenu()

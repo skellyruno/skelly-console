@@ -115,8 +115,9 @@ namespace skelly
         scribbleStrip.setEditable(false, true, false);
         scribbleStrip.setJustificationType(juce::Justification::centred);
         scribbleStrip.setFont(juce::FontOptions(11.5f, juce::Font::bold));
-        scribbleStrip.setColour(juce::Label::backgroundColourId, palette::bgPanel);
+        scribbleStrip.setColour(juce::Label::backgroundColourId, palette::bgBay);
         scribbleStrip.setColour(juce::Label::textColourId, palette::textPrimary);
+        scribbleStrip.setColour(juce::Label::outlineColourId, palette::borderDark);
         scribbleStrip.onTextChange = [this]()
         {
             engine.getChannel(chIndex).setName(scribbleStrip.getText());
@@ -128,13 +129,7 @@ namespace skelly
     void ChannelStripComponent::paint(juce::Graphics& g)
     {
         const auto body = getLocalBounds().toFloat().reduced(0.5f);
-        g.setGradientFill(juce::ColourGradient(juce::Colour(0xff1d2b35), 0.0f, 0.0f,
-                         palette::bgBay, 0.0f, body.getBottom(), false));
-        g.fillRoundedRectangle(body, 7.0f);
-        g.setColour(palette::borderLight);
-        g.drawRoundedRectangle(body, 7.0f, 1.0f);
-        g.setColour(juce::Colours::white.withAlpha(0.12f));
-        g.drawHorizontalLine(2, body.getX() + 7.0f, body.getRight() - 7.0f);
+        SkellyLookAndFeel::drawRackPanel(g, body);
         if (auto* lf = dynamic_cast<SkellyLookAndFeel*>(&getLookAndFeel()))
             lf->drawHexScrew(g, body.getRight() - 11.0f, body.getY() + 11.0f, 5.5f);
         auto& ch = engine.getChannel(chIndex);
@@ -143,14 +138,14 @@ namespace skelly
         g.setColour(palette::textPrimary);
         g.setFont(juce::FontOptions(14.0f, juce::Font::bold));
         g.drawText(juce::String(chIndex + 1).paddedLeft('0', 2), 9, 7, 25, 21, juce::Justification::centredLeft);
-        g.setColour(accent);
+        g.setColour(accent.withAlpha(0.86f));
         g.setFont(juce::FontOptions(10.0f, juce::Font::bold));
         g.drawText(line ? "LINE" : "MIC", 34, 7, getWidth() - 43, 21, juce::Justification::centredLeft);
         g.setColour(palette::textMuted);
         g.drawFittedText("GAIN", gainCaption, juce::Justification::centredLeft, 1, 0.65f);
         g.setColour(palette::textSecondary);
         g.drawText("INSERTS", printHeader, juce::Justification::centredLeft);
-        g.setColour(accent);
+        g.setColour(ch.getLoadedPrintCount() > 0 ? accent : palette::textMuted);
         g.drawText(juce::String(ch.getLoadedPrintCount()) + " / 8", printHeader, juce::Justification::centredRight);
 
         if (faderScale.getHeight() > 85)
@@ -282,7 +277,7 @@ namespace skelly
         const int monCount = ch.getLoadedMonitorCount();
         monFxBadge.setButtonText(monCount ? "HEADPHONE FX  /  " + juce::String(monCount)
                                         : "HEADPHONE FX  +");
-        monFxBadge.setColour(juce::TextButton::textColourOffId, palette::iceCyan);
+        monFxBadge.setColour(juce::TextButton::textColourOffId, monCount ? palette::iceCyan : palette::textSecondary);
         if (!scribbleStrip.isBeingEdited())
             scribbleStrip.setText(ch.getName(), juce::dontSendNotification);
         hpf.setToggleState(ch.isHpfEnabled(), juce::dontSendNotification);

@@ -2,6 +2,10 @@
 #include "engine/AudioEngine.h"
 #include "ui/MainComponent.h"
 #include "ui/SkellyLookAndFeel.h"
+#if JUCE_WINDOWS
+#include <windows.h>
+#include <dwmapi.h>
+#endif
 
 class SkellyConsoleApplication final : public juce::JUCEApplication
 {
@@ -138,6 +142,30 @@ private:
         return passed;
     }
 
+    static void darkWindowFrame(juce::ComponentPeer* peer)
+    {
+       #if JUCE_WINDOWS
+        if (peer == nullptr) return;
+        HIGHCONTRASTW contrast {};
+        contrast.cbSize = sizeof(contrast);
+        if (::SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof(contrast), &contrast, 0)
+            && (contrast.dwFlags & HCF_HIGHCONTRASTON) != 0)
+            return;
+        const auto hwnd = static_cast<HWND>(peer->getNativeHandle());
+        if (hwnd == nullptr) return;
+        const BOOL dark = TRUE;
+        const COLORREF caption = RGB(15, 16, 18);
+        const COLORREF text = RGB(237, 236, 231);
+        const COLORREF border = RGB(43, 45, 49);
+        ::DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, &dark, sizeof(dark));
+        ::DwmSetWindowAttribute(hwnd, DWMWA_CAPTION_COLOR, &caption, sizeof(caption));
+        ::DwmSetWindowAttribute(hwnd, DWMWA_TEXT_COLOR, &text, sizeof(text));
+        ::DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, &border, sizeof(border));
+       #else
+        juce::ignoreUnused(peer);
+       #endif
+    }
+
     static juce::File getAppDataDir()
     {
         return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
@@ -174,7 +202,11 @@ private:
                 centreWithSize(700, 565);
 
             setVisible(true);
-            if (auto* peer = getPeer()) peer->setIcon(skelly::SkellyLookAndFeel::getEmblem());
+            if (auto* peer = getPeer())
+            {
+                peer->setIcon(skelly::SkellyLookAndFeel::getEmblem());
+                darkWindowFrame(peer);
+            }
         }
 
         void closeButtonPressed() override

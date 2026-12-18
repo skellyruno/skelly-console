@@ -8,9 +8,9 @@ namespace skelly
         mic.setTooltip("Show the next input strip and name it Mic; this does not change the interface mode");
         line.setTooltip("Show the next input strip and name it Line; this does not change the interface mode");
         mic.setColour(juce::TextButton::textColourOffId, palette::emerald);
-        mic.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff12291d));
+        mic.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff19211d));
         line.setColour(juce::TextButton::textColourOffId, palette::iceCyan);
-        line.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff132731));
+        line.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff171e22));
         addAndMakeVisible(mic);
         addAndMakeVisible(line);
     }
@@ -18,13 +18,7 @@ namespace skelly
     void MainComponent::AddInputPanel::paint(juce::Graphics& g)
     {
         auto box = getLocalBounds().toFloat().reduced(0.5f);
-        g.setGradientFill(juce::ColourGradient(juce::Colour(0xff131d25), box.getX(), box.getY(),
-                                             palette::bgBay, box.getRight(), box.getBottom(), false));
-        g.fillRoundedRectangle(box, 8.0f);
-        g.setColour(palette::borderLight);
-        g.drawRoundedRectangle(box, 8.0f, 1.0f);
-        g.setColour(juce::Colours::white.withAlpha(0.10f));
-        g.drawHorizontalLine(2, box.getX() + 8.0f, box.getRight() - 8.0f);
+        SkellyLookAndFeel::drawRackPanel(g, box, true);
         const auto cy = getHeight() / 2 - 32;
         const auto cx = getWidth() / 2;
         g.setColour(palette::bgPanel);
@@ -98,13 +92,13 @@ namespace skelly
 
         cachedChassisBg = juce::Image(juce::Image::RGB, w, h, true);
         juce::Graphics cg(cachedChassisBg);
-        cg.setGradientFill(juce::ColourGradient(juce::Colour(0xff172029), 0.0f, 40.0f,
+        cg.setGradientFill(juce::ColourGradient(juce::Colour(0xff16171a), 0.0f, 40.0f,
             palette::bgChassis, static_cast<float>(w) * 0.6f, static_cast<float>(h), false));
         cg.fillAll();
         // Cache a restrained anodized brush pattern. No per-frame texture work.
         for (int y = 52; y < h; ++y)
         {
-            const float alpha = (y * 17 % 11 == 0) ? 0.027f : (y % 3 == 0 ? 0.013f : 0.0f);
+            const float alpha = (y * 17 % 11 == 0) ? 0.010f : (y % 3 == 0 ? 0.004f : 0.0f);
             if (alpha <= 0.0f) continue;
             cg.setColour(juce::Colours::white.withAlpha(alpha));
             cg.drawHorizontalLine(y, 0.0f, static_cast<float>(w));

@@ -86,3 +86,7 @@ The 700 × 565 launch view gives two input channels, an Add Mic / Add Line bay, 
 ### Hardware-style top panel (1.3)
 
 The compact session starts with **Mic 1 (Vocal)** and **Line 1 (Instrumental)**. These are strip names, not hardware input modes or phantom-power settings. The recessed **Interface** display in the center of the top bar is clickable: choose the actual hardware interface or simulation there, and see the sample rate and buffer size when active. The interface remains off at startup. Only the old untouched default pair is renamed on automatic session restore.
+
+### Night finish (1.4)
+
+Near-black rack panels, recessed metering, and understated status lights keep the studio layout readable in dim rooms. Windows 11 can match the native caption and border to the console; older systems use their normal frame where unsupported, and Windows high-contrast mode retains its system frame. The compact layout, initial input roles, and opt-in audio start are unchanged.

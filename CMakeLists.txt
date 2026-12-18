@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(SkellyConsole VERSION 1.3.0 LANGUAGES C CXX)
+project(SkellyConsole VERSION 1.4.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -121,6 +121,10 @@ target_link_libraries(SkellyConsole PRIVATE
 # ---------------------------------------------------------------------------
 # 2. 64-bit Virtual ASIO Driver DLL: SkellyASIO64.dll (Windows x64)
 # ---------------------------------------------------------------------------
+if(WIN32)
+    target_link_libraries(SkellyConsole PRIVATE dwmapi)
+endif()
+
 if(WIN32 AND SKELLY_BUILD_VIRTUAL_ASIO)
     add_library(SkellyASIO64 SHARED
         driver/SkellyASIO64.h

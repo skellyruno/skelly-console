@@ -90,19 +90,14 @@ namespace skelly
     void MasterSectionComponent::paint(juce::Graphics& g)
     {
         const auto body = getLocalBounds().toFloat().reduced(0.5f);
-        g.setGradientFill(juce::ColourGradient(juce::Colour(0xff1e2b35), 0.0f, 0.0f,
-                         palette::bgBay, 0.0f, body.getBottom(), false));
-        g.fillRoundedRectangle(body, 7.0f);
-        g.setColour(palette::borderLight);
-        g.drawRoundedRectangle(body, 7.0f, 1.0f);
-        g.setColour(juce::Colours::white.withAlpha(0.15f));
-        g.drawHorizontalLine(2, body.getX() + 7.0f, body.getRight() - 7.0f);
+        SkellyLookAndFeel::drawRackPanel(g, body);
         if (auto* lf = dynamic_cast<SkellyLookAndFeel*>(&getLookAndFeel()))
             lf->drawHexScrew(g, body.getRight() - 11.0f, body.getY() + 11.0f, 6.0f);
         g.setColour(palette::textPrimary);
         g.setFont(juce::FontOptions(12.0f, juce::Font::bold));
         g.drawText("MONITOR OUTPUT", 10, 7, getWidth() - 20, 18, juce::Justification::centredLeft);
-        g.setColour(palette::bgBay);
+        g.setGradientFill(juce::ColourGradient(juce::Colour(0xff07090b), 0.0f, static_cast<float>(peakBay.getY()),
+            juce::Colour(0xff101316), 0.0f, static_cast<float>(peakBay.getBottom()), false));
         g.fillRoundedRectangle(peakBay.toFloat(), 5.0f);
         g.setColour(palette::borderLight);
         g.drawRoundedRectangle(peakBay.toFloat().reduced(0.5f), 5.0f, 1.0f);

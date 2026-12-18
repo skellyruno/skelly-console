@@ -47,7 +47,7 @@ namespace skelly
                 else if (frac > 0.78f) col = palette::amber;
 
                 const bool lit = (i < litSegs);
-                g.setColour(lit ? col : col.withAlpha(0.11f));
+                g.setColour(lit ? col : palette::borderLight.withAlpha(0.46f));
 
                 if (isVertical)
                 {
