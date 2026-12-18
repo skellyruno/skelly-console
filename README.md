@@ -74,3 +74,7 @@ All JUCE host code (`src/`), VST3 rack management, session serialization, and Sk
 ## Windows UI preview
 
 The app preview uses the existing JUCE mixer and simulated interface. The input rack scrolls instead of shrinking insert controls, the monitor section stays pinned, and the UI separates print effects from monitor-only effects. Effects slots accept Enter/Space and Shift+F10 for options. The preview executable is unsigned, does not install/register the virtual driver, and is not proof of FL Studio or real interface compatibility. The preview build publishes a temporary workflow artifact, not a release.
+
+### Compact, silent startup (1.1)
+
+The initial window is 680 × 410 and remains resizable. It uses the Skelly pixel emblem and its sampled green. All eight print slots are kept in a 2-column grid when compact. Audio stays off at startup and after session restoration. Choose **Audio → Enable hardware input** to open a real input device, **Start simulated input** for the test tone, or **Stop audio** to close both. The preview is built without the separate ASIO bridge or the optional Steinberg SDK.

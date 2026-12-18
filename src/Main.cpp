@@ -70,7 +70,7 @@ public:
         {
             if (auto* props = appProperties.getUserSettings())
             {
-                props->setValue("windowBounds", mainWindow->getWindowStateAsString());
+                props->setValue("compactWindowBoundsV2", mainWindow->getWindowStateAsString());
                 props->saveIfNeeded();
             }
             mainWindow = nullptr;
@@ -97,6 +97,11 @@ private:
             return false;
         skelly::SkellyLookAndFeel theme;
         skelly::AudioEngine inactiveEngine;
+        inactiveEngine.initialise();
+        if (inactiveEngine.isAudioRunning() || inactiveEngine.isSimulatedMode()
+            || inactiveEngine.getDeviceManager().getCurrentAudioDevice() != nullptr
+            || !inactiveEngine.getActiveDeviceSummary().startsWith("INPUT OFF"))
+            return false;
         skelly::MainComponent mixer(inactiveEngine);
         mixer.setLookAndFeel(&theme);
         juce::PNGImageFormat png;
@@ -109,8 +114,8 @@ private:
             const auto image = mixer.createComponentSnapshot(mixer.getLocalBounds());
             return stream != nullptr && image.isValid() && png.writeImageToStream(image, *stream);
         };
-        const bool passed = capture("console-wide.png", 4, 1360, 820)
-                         && capture("console-compact-eight.png", 8, 1180, 680);
+        const bool passed = capture("console-wide.png", 4, 1100, 620)
+                         && capture("console-compact-eight.png", 8, 680, 410);
         mixer.setLookAndFeel(nullptr);
         return passed;
     }
@@ -138,19 +143,20 @@ private:
             setUsingNativeTitleBar(true);
             setContentOwned(new skelly::MainComponent(audioEngine), true);
             setResizable(true, true);
-            setResizeLimits(1180, 680, 3840, 2160);
+            setResizeLimits(640, 380, 3840, 2160);
 
             bool restored = false;
             if (auto* userProps = props.getUserSettings())
             {
-                const auto saved = userProps->getValue("windowBounds");
+                const auto saved = userProps->getValue("compactWindowBoundsV2");
                 if (saved.isNotEmpty())
                     restored = restoreWindowStateFromString(saved);
             }
             if (!restored)
-                centreWithSize(1360, 820);
+                centreWithSize(680, 410);
 
             setVisible(true);
+            if (auto* peer = getPeer()) peer->setIcon(skelly::SkellyLookAndFeel::getEmblem());
         }
 
         void closeButtonPressed() override

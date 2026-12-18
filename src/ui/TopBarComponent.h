@@ -18,13 +18,14 @@ namespace skelly
     private:
         void showFileMenu();
         void openAudioSettingsModal();
+        void showAudioMenu();
 
         AudioEngine& engine;
 
         juce::TextButton fileButton   { "FILE" };
         juce::TextButton undoButton   { "<" };
         juce::TextButton redoButton   { ">" };
-        juce::TextButton devicePill   { "Simulated interface (8 in, 8 out)  |  48 kHz / 128" };
+        juce::TextButton devicePill   { "INPUT OFF  /  NO DEVICE OPEN" };
         juce::Label      dspLabel;
         juce::TextButton scanButton   { "SCAN VST3" };
         juce::TextButton audioButton  { "AUDIO" };

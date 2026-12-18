@@ -4,11 +4,12 @@ namespace skelly
 {
     MasterSectionComponent::MasterSectionComponent(AudioEngine& engineRef) : engine(engineRef)
     {
-        dawStatusLabel.setText("Pick Skelly Console in your DAW's audio settings", juce::dontSendNotification);
+        dawStatusLabel.setText("OFF  /  ENABLE IN AUDIO", juce::dontSendNotification);
         dawStatusLabel.setJustificationType(juce::Justification::centredLeft);
         dawStatusLabel.setFont(juce::FontOptions(11.0f));
         dawStatusLabel.setColour(juce::Label::backgroundColourId, palette::bgBay);
         dawStatusLabel.setColour(juce::Label::textColourId, palette::textSecondary);
+        dawStatusLabel.setJustificationType(juce::Justification::centred);
         addAndMakeVisible(dawStatusLabel);
 
         for (int i = 0; i < kMaxGlobalMonitorFx; ++i)
@@ -81,78 +82,102 @@ namespace skelly
 
     void MasterSectionComponent::paint(juce::Graphics& g)
     {
-        g.fillAll(palette::bgStrip);
-        g.setColour(palette::borderDark);
-        g.drawRect(getLocalBounds(), 1);
+        const auto body = getLocalBounds().toFloat().reduced(0.5f);
+        g.setColour(palette::bgStrip);
+        g.fillRoundedRectangle(body, 7.0f);
+        g.setColour(palette::borderLight);
+        g.drawRoundedRectangle(body, 7.0f, 1.0f);
 
         g.setColour(palette::emerald);
         g.setFont(juce::FontOptions(11.0f, juce::Font::bold));
-        g.drawText("MONITOR   /   MASTER", 12, 8, getWidth() - 24, 18, juce::Justification::centredLeft);
+        g.drawText("MONITOR BUS", 12, 8, getWidth() - 24, 18, juce::Justification::centredLeft);
 
         g.setColour(palette::textSecondary);
         g.setFont(juce::FontOptions(10.0f, juce::Font::bold));
         g.drawText("GLOBAL MONITOR FX", fxHeader, juce::Justification::centredLeft);
-        g.drawText("MONITOR ROUTING", routingHeader, juce::Justification::centredLeft);
+        g.drawText("STEREO OUTPUT", routingHeader, juce::Justification::centredLeft);
         g.drawText("OUTPUT", outputHeader, juce::Justification::centredLeft);
     }
 
     void MasterSectionComponent::resized()
     {
-        auto r = getLocalBounds().reduced(12);
-        r.removeFromTop(26);
-
-        dawStatusLabel.setBounds(r.removeFromTop(48));
-        fxHeader = r.removeFromTop(26);
-
-        for (int i = 0; i < kMaxGlobalMonitorFx; ++i)
+        auto r = getLocalBounds().reduced(9, 7);
+        const bool compact = getHeight() <= 408;
+        r.removeFromTop(22);
+        dawStatusLabel.setBounds(r.removeFromTop(compact ? 22 : 32));
+        fxHeader = r.removeFromTop(20);
+        if (compact)
         {
-            globalFxSlots[static_cast<size_t>(i)].setBounds(r.removeFromTop(22));
-            r.removeFromTop(4);
+            for (int i = 0; i < kMaxGlobalMonitorFx; i += 2)
+            {
+                auto row = r.removeFromTop(17);
+                globalFxSlots[static_cast<size_t>(i)].setBounds(row.removeFromLeft((row.getWidth()-4) / 2));
+                row.removeFromLeft(4);
+                globalFxSlots[static_cast<size_t>(i+1)].setBounds(row);
+                r.removeFromTop(3);
+            }
         }
-
+        else
+        {
+            for (auto& slot : globalFxSlots)
+            {
+                slot.setBounds(r.removeFromTop(21));
+                r.removeFromTop(3);
+            }
+        }
         globalDelayLabel.setBounds(r.removeFromTop(16));
-        r.removeFromTop(4);
-        bypassButton.setBounds(r.removeFromTop(26));
-        routingHeader = r.removeFromTop(28);
+        bypassButton.setBounds(r.removeFromTop(compact ? 20 : 24));
+        routingHeader = r.removeFromTop(20);
+        routingBox.setBounds(r.removeFromTop(compact ? 18 : 24));
+        outputHeader = r.removeFromTop(16);
 
-        routingBox.setBounds(r.removeFromTop(26));
-        outputHeader = r.removeFromTop(26);
+        auto buttons = r.removeFromBottom(compact ? 21 : 27);
+        const int bw = (buttons.getWidth() - 6) / 3;
+        monoButton.setBounds(buttons.removeFromLeft(bw));
+        buttons.removeFromLeft(3);
+        dimButton.setBounds(buttons.removeFromLeft(bw));
+        buttons.removeFromLeft(3);
+        muteButton.setBounds(buttons);
 
-        // Bottom controls pinned
-        auto btnRow = r.removeFromBottom(28);
-        const int bw = (btnRow.getWidth() - 8) / 3;
-        monoButton.setBounds(btnRow.removeFromLeft(bw));
-        btnRow.removeFromLeft(4);
-        dimButton.setBounds(btnRow.removeFromLeft(bw));
-        btnRow.removeFromLeft(4);
-        muteButton.setBounds(btnRow);
-
-        r.removeFromBottom(8);
-        levelValueLabel.setBounds(r.removeFromBottom(24));
-        r.removeFromBottom(6);
-        levelKnob.setBounds(r.removeFromBottom(86).withSizeKeepingCentre(82, 82));
-        r.removeFromBottom(10);
-
-        // Centered stereo L/R output meters
-        auto meterBox = r.withSizeKeepingCentre(30, juce::jmax(0, r.getHeight()));
-        outMeterL.setBounds(meterBox.removeFromLeft(13));
-        meterBox.removeFromLeft(4);
-        outMeterR.setBounds(meterBox);
+        r.removeFromBottom(4);
+        levelValueLabel.setBounds(r.removeFromBottom(compact ? 17 : 22));
+        if (compact)
+        {
+            auto meter = r.removeFromLeft(26).reduced(0, 3);
+            outMeterL.setBounds(meter.removeFromLeft(11));
+            meter.removeFromLeft(4);
+            outMeterR.setBounds(meter);
+            const int knob = juce::jmax(0, juce::jmin(64, r.getHeight()));
+            levelKnob.setBounds(r.withSizeKeepingCentre(knob, knob));
+        }
+        else
+        {
+            levelKnob.setBounds(r.removeFromBottom(77).withSizeKeepingCentre(71, 71));
+            auto meter = r.withSizeKeepingCentre(28, r.getHeight()).reduced(0, 4);
+            outMeterL.setBounds(meter.removeFromLeft(12));
+            meter.removeFromLeft(4);
+            outMeterR.setBounds(meter);
+        }
     }
 
     void MasterSectionComponent::refreshTelemetry()
     {
-        outMeterL.setLevelLinear(engine.getOutputPeakL());
-        outMeterR.setLevelLinear(engine.getOutputPeakR());
+        outMeterL.setLevelLinear(engine.isAudioRunning() ? engine.getOutputPeakL() : 0.0f);
+        outMeterR.setLevelLinear(engine.isAudioRunning() ? engine.getOutputPeakR() : 0.0f);
 
-        if (engine.isDawConnected())
+        if (!engine.isAudioRunning())
+        {
+            dawStatusLabel.setText("OFF  /  ENABLE IN AUDIO", juce::dontSendNotification);
+            dawStatusLabel.setColour(juce::Label::textColourId, palette::textSecondary);
+        }
+        else if (engine.isDawConnected())
         {
             dawStatusLabel.setText("DAW CONNECTED  —  Skelly Console ASIO active", juce::dontSendNotification);
             dawStatusLabel.setColour(juce::Label::textColourId, palette::emerald);
         }
         else
         {
-            dawStatusLabel.setText("Pick Skelly Console in your DAW's audio settings", juce::dontSendNotification);
+            dawStatusLabel.setText(engine.isSimulatedMode() ? "SIMULATION  /  NO MIC" : "HARDWARE ON  /  NO DAW", juce::dontSendNotification);
             dawStatusLabel.setColour(juce::Label::textColourId, palette::textSecondary);
         }
 

@@ -30,6 +30,7 @@ namespace skelly
 
         std::array<PluginSlotComponent, kMaxPrintInserts> printSlotButtons;
         juce::Label latencyLabel;
+        juce::Rectangle<int> printHeader, gainCaption;
 
         juce::TextButton monitorButton { "MONITOR" };
         juce::TextButton monFxBadge    { "0 FX" };

@@ -16,7 +16,8 @@ namespace skelly
         redoButton.onClick = [this]() { engine.redo(); };
         addAndMakeVisible(redoButton);
 
-        devicePill.onClick = [this]() { openAudioSettingsModal(); };
+        devicePill.onClick = [this]() { showAudioMenu(); };
+        devicePill.setTooltip("Audio is off on launch. Choose hardware, simulation or stop.");
         addAndMakeVisible(devicePill);
 
         dspLabel.setText("DSP 0%", juce::dontSendNotification);
@@ -41,7 +42,7 @@ namespace skelly
         };
         addAndMakeVisible(scanButton);
 
-        audioButton.onClick = [this]() { openAudioSettingsModal(); };
+        audioButton.onClick = [this]() { showAudioMenu(); };
         addAndMakeVisible(audioButton);
     }
 
@@ -50,46 +51,48 @@ namespace skelly
         g.fillAll(palette::bgChassis);
         g.setColour(palette::borderDark);
         g.drawHorizontalLine(getHeight() - 1, 0.0f, static_cast<float>(getWidth()));
-
-        SkellyLookAndFeel::drawSkellyCrest(g, { 12.0f, 10.0f, 26.0f, 26.0f }, palette::emerald);
-
-        g.setColour(palette::textPrimary);
-        g.setFont(juce::FontOptions(16.0f, juce::Font::bold));
-        g.drawText("SKELLY", 44, 0, 74, getHeight(), juce::Justification::centredLeft);
-
-        g.setColour(palette::borderLight);
-        g.drawVerticalLine(120, 12.0f, static_cast<float>(getHeight() - 12));
-
         g.setColour(palette::emerald);
-        g.setFont(juce::FontOptions(12.5f, juce::Font::bold));
-        g.drawText("CONSOLE", 128, 0, 78, getHeight(), juce::Justification::centredLeft);
+        g.fillRect(10, getHeight() - 2, 30, 2);
+        g.drawImage(SkellyLookAndFeel::getEmblem(), juce::Rectangle<float>(11, 4, 40, 40));
+        g.setColour(palette::textPrimary);
+        g.setFont(juce::FontOptions(17.0f, juce::Font::bold));
+        g.drawText("SKELLY", 52, 4, 120, 22, juce::Justification::centredLeft);
+        g.setColour(palette::emerald);
+        g.setFont(juce::FontOptions(9.5f, juce::Font::bold));
+        g.drawText("C O N S O L E", 53, 24, 124, 13, juce::Justification::centredLeft);
     }
 
     void TopBarComponent::resized()
     {
-        auto r = getLocalBounds().reduced(8, 9);
-        r.removeFromLeft(208); // Brand header
-
-        fileButton.setBounds(r.removeFromLeft(58));
-        r.removeFromLeft(6);
-        undoButton.setBounds(r.removeFromLeft(28));
-        r.removeFromLeft(4);
-        redoButton.setBounds(r.removeFromLeft(28));
-
-        audioButton.setBounds(r.removeFromRight(68));
-        r.removeFromRight(6);
-        scanButton.setBounds(r.removeFromRight(92));
-        r.removeFromRight(10);
-        dspLabel.setBounds(r.removeFromRight(76));
-        r.removeFromRight(12);
-
-        devicePill.setBounds(r.withSizeKeepingCentre(juce::jmin(420, r.getWidth()), r.getHeight()));
+        auto r = getLocalBounds().reduced(10, 6);
+        r.removeFromLeft(136);
+        const auto compact = getWidth() < 820;
+        auto row = compact ? r.removeFromTop(21) : r;
+        audioButton.setBounds(row.removeFromRight(62));
+        row.removeFromRight(6);
+        scanButton.setBounds(row.removeFromRight(76));
+        row.removeFromRight(6);
+        dspLabel.setBounds(row.removeFromRight(61));
+        row.removeFromRight(8);
+        fileButton.setBounds(row.removeFromLeft(45));
+        row.removeFromLeft(5);
+        undoButton.setBounds(row.removeFromLeft(24));
+        row.removeFromLeft(3);
+        redoButton.setBounds(row.removeFromLeft(24));
+        row.removeFromLeft(9);
+        if (compact)
+            devicePill.setBounds(r.withTrimmedTop(3));
+        else
+            devicePill.setBounds(row.withSizeKeepingCentre(juce::jmin(320, row.getWidth()), row.getHeight()));
     }
 
     void TopBarComponent::refreshTelemetry()
     {
         devicePill.setButtonText(engine.getActiveDeviceSummary());
-        const int dsp = juce::roundToInt(engine.getDspLoadPercent());
+        audioButton.setButtonText(engine.isAudioRunning() ? "AUDIO ON" : "AUDIO");
+        audioButton.setColour(juce::TextButton::textColourOffId,
+                              engine.isAudioRunning() ? palette::emerald : palette::textPrimary);
+        const int dsp = engine.isAudioRunning() ? juce::roundToInt(engine.getDspLoadPercent()) : 0;
         dspLabel.setText("DSP " + juce::String(dsp) + "%", juce::dontSendNotification);
         dspLabel.setColour(juce::Label::textColourId,
                            dsp > 75 ? palette::crimson : (dsp > 45 ? palette::amber : palette::emerald));
@@ -101,7 +104,7 @@ namespace skelly
         m.addItem(1, "Save Session...");
         m.addItem(2, "Load Session...");
         m.addSeparator();
-        m.addItem(3, engine.isSimulatedMode() ? "Switch to Hardware ASIO / WASAPI" : "Switch to Simulated 8x8 Interface");
+        m.addItem(3, "Audio input and simulation...");
         m.addItem(4, "Scan VST3 Plugins");
         m.addItem(5, "Check for Updates");
 
@@ -127,7 +130,7 @@ namespace skelly
             }
             else if (res == 3)
             {
-                engine.setSimulatedMode(!engine.isSimulatedMode());
+                showAudioMenu();
             }
             else if (res == 4)
             {
@@ -145,6 +148,34 @@ namespace skelly
                             "Up to Date", "Skelly Console v" SKELLY_VERSION_STRING " is the latest version.");
                 });
             }
+        });
+    }
+
+    void TopBarComponent::showAudioMenu()
+    {
+        juce::PopupMenu menu;
+        menu.addSectionHeader("Audio input");
+        menu.addItem(1, "Enable hardware input (WASAPI / ASIO)");
+        menu.addItem(2, "Start simulated input (test tone)");
+        menu.addItem(3, "Stop audio", engine.isAudioRunning());
+        menu.addItem(4, "Hardware device settings", engine.isAudioRunning() && !engine.isSimulatedMode());
+        auto self = juce::Component::SafePointer<TopBarComponent>(this);
+        menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(audioButton), [self](int selected)
+        {
+            if (self == nullptr) return;
+            if (selected == 1)
+            {
+                self->engine.setSimulatedMode(false);
+                if (self->engine.isAudioRunning())
+                    self->openAudioSettingsModal();
+                else
+                    juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon,
+                        "Input is off", "Could not open a hardware device. " + self->engine.getLastAudioError());
+            }
+            else if (selected == 2) self->engine.setSimulatedMode(true);
+            else if (selected == 3) self->engine.stopAudio();
+            else if (selected == 4) self->openAudioSettingsModal();
+            self->refreshTelemetry();
         });
     }
 

@@ -1,4 +1,5 @@
 #include "SkellyLookAndFeel.h"
+#include <BinaryData.h>
 
 namespace skelly
 {
@@ -282,6 +283,12 @@ namespace skelly
         drawHexScrew(g, static_cast<float>(bounds.getWidth()) - m, m, 9.0f);
         drawHexScrew(g, m, static_cast<float>(bounds.getHeight()) - m, 9.0f);
         drawHexScrew(g, static_cast<float>(bounds.getWidth()) - m, static_cast<float>(bounds.getHeight()) - m, 9.0f);
+    }
+
+    juce::Image SkellyLookAndFeel::getEmblem()
+    {
+        return juce::ImageCache::getFromMemory(BinaryData::skelly_emblem_png,
+                                              BinaryData::skelly_emblem_pngSize);
     }
 
     void SkellyLookAndFeel::drawSkellyCrest(juce::Graphics& g, juce::Rectangle<float> b, juce::Colour accent)

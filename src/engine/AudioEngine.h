@@ -33,6 +33,9 @@ namespace skelly
 
         // Simulated 8x8 interface mode (runs out of the box even with no ASIO interface plugged in)
         void setSimulatedMode(bool enabled);
+        void stopAudio();
+        bool isAudioRunning() const noexcept { return audioRunning.load(std::memory_order_acquire); }
+        juce::String getLastAudioError() const { return lastAudioError; }
         bool isSimulatedMode() const noexcept { return simulatedMode.load(std::memory_order_relaxed); }
 
         // Hardware / device info
@@ -116,7 +119,9 @@ namespace skelly
         bridge::SharedAudioBridge sharedBridge;
 
         std::atomic<int>    activeChannelCount { 2 }; // Starts clean: 1 Mic + 1 Line (0% CPU for inactive strips)
-        std::atomic<bool>   simulatedMode     { true };
+        std::atomic<bool>   simulatedMode     { false };
+        std::atomic<bool> audioRunning { false };
+        juce::String lastAudioError;
         std::atomic<double> currentSampleRate { 48000.0 };
         std::atomic<int>    currentBufferSize { 128 };
         std::atomic<float>  dspLoadPercent    { 0.0f };

@@ -32,7 +32,7 @@ namespace skelly
         addAndMakeVisible(addChannelButton);
         addAndMakeVisible(masterSection);
 
-        setSize(1360, 820);
+        setSize(680, 410);
         startTimerHz(30); // UI telemetry is independent of the audio thread.
     }
 
@@ -45,10 +45,13 @@ namespace skelly
 
         cachedChassisBg = juce::Image(juce::Image::RGB, w, h, true);
         juce::Graphics cg(cachedChassisBg);
-        if (auto* lf = dynamic_cast<SkellyLookAndFeel*>(&getLookAndFeel()))
-            lf->drawBrushedChassis(cg, getLocalBounds());
-        else
-            cg.fillAll(palette::bgChassis);
+        cg.setGradientFill(juce::ColourGradient(juce::Colour(0xff182117), 0.0f, 40.0f,
+            palette::bgChassis, static_cast<float>(w) * 0.6f, static_cast<float>(h), false));
+        cg.fillAll();
+        cg.setColour(palette::emerald.withAlpha(0.035f));
+        for (int x = 16; x < w; x += 20)
+            for (int y = 72; y < h; y += 20)
+                cg.fillRect(x, y, 1, 1);
     }
 
     void MainComponent::paint(juce::Graphics& g)
@@ -64,14 +67,15 @@ namespace skelly
         rebuildChassisCache();
 
         auto r = getLocalBounds();
-        topBar.setBounds(r.removeFromTop(48));
+        const bool compact = getWidth() < 900 || getHeight() < 490;
+        topBar.setBounds(r.removeFromTop(compact ? 54 : 48));
 
-        r = r.reduced(12, 8);
-        masterSection.setBounds(r.removeFromRight(248));
-        r.removeFromRight(12);
+        r = r.reduced(compact ? 8 : 14, compact ? 5 : 10);
+        masterSection.setBounds(r.removeFromRight(compact ? 177 : 238));
+        r.removeFromRight(8);
 
-        auto rackBar = r.removeFromTop(34);
-        addChannelButton.setBounds(rackBar.removeFromRight(108).reduced(0, 3));
+        auto rackBar = r.removeFromTop(compact ? 25 : 32);
+        addChannelButton.setBounds(rackBar.removeFromRight(96).reduced(0, 2));
         rackStatus.setBounds(rackBar.reduced(4, 0));
         rackViewport.setBounds(r.withTrimmedTop(4));
         layoutRack();
@@ -79,8 +83,9 @@ namespace skelly
 
     void MainComponent::layoutRack()
     {
-        constexpr int minStripWidth = 156;
-        constexpr int maxStripWidth = 208;
+        const bool compact = getWidth() < 900 || getHeight() < 490;
+        const int minStripWidth = compact ? 104 : 156;
+        const int maxStripWidth = compact ? 128 : 186;
         const int active = juce::jlimit(1, kNumConsoleChannels, engine.getActiveChannelCount());
         lastActive = active;
         const int width = rackViewport.getWidth();
@@ -97,8 +102,8 @@ namespace skelly
                 strip.setBounds(juce::Rectangle<int>(i * stripW, 0, stripW, height).reduced(3, 2));
         }
         addChannelButton.setEnabled(active < kNumConsoleChannels);
-        rackStatus.setText("INPUT RACK  /  " + juce::String(active) + " OF "
-                           + juce::String(kNumConsoleChannels) + (scroll ? "  •  SCROLL FOR MORE" : ""),
+        rackStatus.setText("INPUTS   /   " + juce::String(active) + " OF "
+                           + juce::String(kNumConsoleChannels) + (scroll ? "   /   SCROLL" : ""),
                            juce::dontSendNotification);
     }
 

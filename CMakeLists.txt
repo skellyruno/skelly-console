@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(SkellyConsole VERSION 1.0.0 LANGUAGES C CXX)
+project(SkellyConsole VERSION 1.1.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -36,9 +36,10 @@ juce_add_gui_app(SkellyConsole
     COMPANY_NAME        "Skelly Audio"
     BUNDLE_ID           "uno.skellr.skellyconsole"
     VERSION             ${PROJECT_VERSION}
-    ICON_BIG            "${CMAKE_CURRENT_SOURCE_DIR}/assets/icon/skelly_console_256.png"
+    ICON_BIG            "${CMAKE_CURRENT_SOURCE_DIR}/assets/icon/skelly_emblem.png"
 )
 juce_generate_juce_header(SkellyConsole)
+juce_add_binary_data(SkellyBrand SOURCES assets/icon/skelly_emblem.png)
 
 target_sources(SkellyConsole PRIVATE
     src/Main.cpp
@@ -100,6 +101,7 @@ target_compile_definitions(SkellyConsole PRIVATE
 target_compile_options(SkellyConsole PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/utf-8>)
 
 target_link_libraries(SkellyConsole PRIVATE
+    SkellyBrand
     juce::juce_audio_basics
     juce::juce_audio_devices
     juce::juce_audio_formats

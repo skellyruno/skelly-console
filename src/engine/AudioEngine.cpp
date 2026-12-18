@@ -29,18 +29,24 @@ namespace skelly
                 knownPlugins.recreateFromXml(*xml);
         }
 
-        sharedBridge.openOrCreate(true);
-
-        // Start in Simulated 8x8 Interface mode until user selects a hardware ASIO device
-        setSimulatedMode(true);
+        // Startup and session restore do not open any audio device or start the test tone.
+        for (auto& ch : channels) ch->prepareToPlay(getSampleRate(), getBufferSize());
         pushUndoSnapshot();
+    }
+
+    void AudioEngine::stopAudio()
+    {
+        audioRunning.store(false, std::memory_order_release);
+        stopTimer();
+        deviceManager.removeAudioCallback(this);
+        deviceManager.closeAudioDevice();
+        sharedBridge.close();
+        simulatedMode.store(false, std::memory_order_release);
     }
 
     void AudioEngine::shutdown()
     {
-        stopTimer();
-        deviceManager.removeAudioCallback(this);
-        deviceManager.closeAudioDevice();
+        stopAudio();
 
         for (auto& ch : channels)
             ch->closeAllEditors();
@@ -52,10 +58,11 @@ namespace skelly
 
     void AudioEngine::setSimulatedMode(bool enabled)
     {
+        stopAudio();
+        lastAudioError.clear();
+        sharedBridge.openOrCreate(true);
         if (enabled)
         {
-            deviceManager.removeAudioCallback(this);
-            deviceManager.closeAudioDevice();
             simulatedMode.store(true, std::memory_order_release);
 
             const double sr = 48000.0;
@@ -77,6 +84,7 @@ namespace skelly
             }
 
             // 128 samples @ 48 kHz ~= 2.67 ms -> run high-res timer at 3 ms for realistic sim metering
+            audioRunning.store(true, std::memory_order_release);
             startTimer(3);
         }
         else
@@ -86,10 +94,11 @@ namespace skelly
             auto err = deviceManager.initialiseWithDefaultDevices(kNumConsoleChannels, 2);
             if (err.isNotEmpty())
             {
-                DBG("AudioEngine hardware init failed: " + err + " — falling back to simulated mode");
-                setSimulatedMode(true);
+                lastAudioError = err;
+                stopAudio();
                 return;
             }
+            audioRunning.store(true, std::memory_order_release);
             deviceManager.addAudioCallback(this);
         }
     }
@@ -298,6 +307,8 @@ namespace skelly
 
     juce::String AudioEngine::getActiveDeviceSummary() const
     {
+        if (!isAudioRunning())
+            return "INPUT OFF  /  NO DEVICE OPEN";
         const int srKhz = static_cast<int>(currentSampleRate.load() / 1000.0);
         const int bs    = currentBufferSize.load();
         if (simulatedMode.load())
