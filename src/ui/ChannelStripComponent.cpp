@@ -266,7 +266,7 @@ namespace skelly
 
         scribbleStrip.setBounds(r.removeFromBottom(22));
         auto monitors = r.removeFromBottom(21);
-        mute.setBounds(monitors.removeFromRight(juce::jmin(41, monitors.getWidth() / 3)));
+        mute.setBounds(monitors.removeFromRight(juce::jmin(41, monitors.getWidth() / 3 + 7)));
         mute.setButtonText("MUTE");
         monitors.removeFromRight(3);
         monitorButton.setBounds(monitors);

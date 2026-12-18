@@ -23,8 +23,16 @@ namespace skelly
         AudioEngine& engine;
 
         juce::TextButton fileButton   { "SESSION" };
-        juce::TextButton undoButton   { u8"\u21b6" };
-        juce::TextButton redoButton   { u8"\u21b7" };
+        class HistoryButton final : public juce::Button
+        {
+        public:
+            explicit HistoryButton(bool redo);
+        private:
+            void paintButton(juce::Graphics&, bool, bool) override;
+            bool redo;
+        };
+        HistoryButton undoButton { false };
+        HistoryButton redoButton { true };
         class InterfaceDisplay final : public juce::Button
         {
         public:

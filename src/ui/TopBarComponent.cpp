@@ -3,6 +3,29 @@
 
 namespace skelly
 {
+    TopBarComponent::HistoryButton::HistoryButton(bool isRedo)
+        : juce::Button(isRedo ? "Redo" : "Undo"), redo(isRedo)
+    {
+        setWantsKeyboardFocus(true);
+    }
+
+    void TopBarComponent::HistoryButton::paintButton(juce::Graphics& g, bool hover, bool pressed)
+    {
+        getLookAndFeel().drawButtonBackground(g, *this, palette::bgPanel, hover, pressed);
+        const auto centre = getLocalBounds().toFloat().getCentre();
+        juce::Path glyph;
+        glyph.startNewSubPath(-5.0f, -1.0f);
+        glyph.cubicTo(-2.0f, -4.3f, 5.0f, -4.1f, 5.0f, 2.4f);
+        glyph.startNewSubPath(-1.3f, -4.5f);
+        glyph.lineTo(-5.0f, -1.0f);
+        glyph.lineTo(-0.7f, 0.6f);
+        glyph.applyTransform(juce::AffineTransform::scale(redo ? -1.0f : 1.0f, 1.0f)
+                            .translated(centre.x, centre.y + (pressed ? 0.7f : 0.0f)));
+        g.setColour(hover ? palette::textPrimary : palette::textSecondary);
+        g.strokePath(glyph, juce::PathStrokeType(1.25f, juce::PathStrokeType::curved,
+                                                juce::PathStrokeType::rounded));
+    }
+
     TopBarComponent::InterfaceDisplay::InterfaceDisplay() : juce::Button("Audio interface")
     {
         setTitle("Audio interface selector");
