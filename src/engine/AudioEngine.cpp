@@ -301,10 +301,10 @@ namespace skelly
         const int srKhz = static_cast<int>(currentSampleRate.load() / 1000.0);
         const int bs    = currentBufferSize.load();
         if (simulatedMode.load())
-            return "Simulated interface (8 in, 8 out)  |  " + juce::String(srKhz) + " kHz · " + juce::String(bs);
+            return "Simulated interface (8 in, 8 out)  |  " + juce::String(srKhz) + " kHz / " + juce::String(bs);
 
         if (auto* dev = deviceManager.getCurrentAudioDevice())
-            return dev->getName() + "  |  " + juce::String(srKhz) + " kHz · " + juce::String(bs);
+            return dev->getName() + "  |  " + juce::String(srKhz) + " kHz / " + juce::String(bs);
 
         return "No audio device selected";
     }

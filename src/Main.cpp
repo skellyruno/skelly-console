@@ -104,6 +104,7 @@ private:
         {
             inactiveEngine.setActiveChannelCount(inputs);
             mixer.setSize(width, height);
+            mixer.resized(); // Refresh even when the fixture uses the default window size.
             auto stream = output.getChildFile(name).createOutputStream();
             const auto image = mixer.createComponentSnapshot(mixer.getLocalBounds());
             return stream != nullptr && image.isValid() && png.writeImageToStream(image, *stream);
