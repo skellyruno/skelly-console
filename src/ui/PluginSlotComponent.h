@@ -1,0 +1,96 @@
+#pragma once
+
+#include <JuceHeader.h>
+#include "SkellyLookAndFeel.h"
+
+namespace skelly
+{
+    class PluginSlotComponent final : public juce::Component
+    {
+    public:
+        std::function<void()> onLeftClick;
+        std::function<void()> onRightClick;
+
+        explicit PluginSlotComponent(bool isMonitorSlot = false)
+            : monitorStyle(isMonitorSlot) { setWantsKeyboardFocus(true); }
+
+        bool keyPressed(const juce::KeyPress& key) override
+        {
+            if (key == juce::KeyPress::returnKey || key == juce::KeyPress::spaceKey)
+            {
+                if (onLeftClick) onLeftClick();
+                return true;
+            }
+            if (key == juce::KeyPress(juce::KeyPress::F10Key, juce::ModifierKeys::shiftModifier, 0))
+            {
+                if (onRightClick) onRightClick();
+                return true;
+            }
+            return false;
+        }
+
+        void focusGained(FocusChangeType) override { repaint(); }
+        void focusLost(FocusChangeType) override { repaint(); }
+
+        void updateState(const juce::String& name, bool loaded, bool bypassed)
+        {
+            if (pluginName != name || isLoaded != loaded || isBypassed != bypassed)
+            {
+                pluginName = name;
+                isLoaded   = loaded;
+                isBypassed = bypassed;
+                repaint();
+            }
+        }
+
+        void paint(juce::Graphics& g) override
+        {
+            auto r = getLocalBounds().toFloat().reduced(0.5f);
+            g.setColour(isLoaded ? palette::bgPanel : palette::bgBay);
+            g.fillRoundedRectangle(r, 2.5f);
+
+            const auto accent = monitorStyle ? palette::iceCyan : palette::emerald;
+            g.setColour(isLoaded ? (isBypassed ? palette::borderLight : accent.withAlpha(0.55f))
+                                 : palette::borderDark);
+            if (hasKeyboardFocus(false)) g.setColour(accent);
+            g.drawRoundedRectangle(r, 2.5f, 1.0f);
+
+            if (!isLoaded)
+            {
+                g.setColour(palette::textMuted);
+                g.setFont(juce::FontOptions(13.0f));
+                g.drawText("+", getLocalBounds(), juce::Justification::centred);
+                return;
+            }
+
+            // Status LED dot
+            g.setColour(isBypassed ? palette::textMuted : accent);
+            g.fillEllipse(r.getX() + 6.0f, r.getCentreY() - 2.5f, 5.0f, 5.0f);
+
+            // Plugin name
+            g.setColour(isBypassed ? palette::textSecondary : palette::textPrimary);
+            g.setFont(juce::FontOptions(11.0f, juce::Font::bold));
+            g.drawText(pluginName,
+                       getLocalBounds().withTrimmedLeft(15).withTrimmedRight(4),
+                       juce::Justification::centredLeft, true);
+        }
+
+        void mouseUp(const juce::MouseEvent& e) override
+        {
+            if (e.mods.isRightButtonDown())
+            {
+                if (onRightClick) onRightClick();
+            }
+            else if (onLeftClick)
+            {
+                onLeftClick();
+            }
+        }
+
+    private:
+        bool monitorStyle = false;
+        bool isLoaded     = false;
+        bool isBypassed   = false;
+        juce::String pluginName;
+    };
+} // namespace skelly

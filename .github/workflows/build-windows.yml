@@ -1,0 +1,36 @@
+name: Skelly Console · Windows x64 preview
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    runs-on: windows-2022
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -B build -G "Visual Studio 17 2022" -A x64 -DSKELLY_BUILD_VIRTUAL_ASIO=OFF
+      - name: Build application
+        run: cmake --build build --config Release --target SkellyConsole --parallel 2
+      - name: Validate Windows GUI executable
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem build/SkellyConsole_artefacts/Release -Filter "*.exe" -File | Select-Object -First 1
+          if (-not $exe) { throw "No Windows application produced" }
+          New-Item -ItemType Directory -Path dist -Force | Out-Null
+          Copy-Item $exe.FullName dist/SkellyConsole.exe
+          python scripts/verify_pe.py dist/SkellyConsole.exe
+          $hash = (Get-FileHash dist/SkellyConsole.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          "${{ github.sha }}" | Set-Content dist/SOURCE-REVISION.txt
+          "$hash  SkellyConsole.exe" | Set-Content dist/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SkellyConsole-Windows-x64
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7

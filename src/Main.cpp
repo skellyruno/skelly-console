@@ -1,0 +1,137 @@
+#include <JuceHeader.h>
+#include "engine/AudioEngine.h"
+#include "ui/MainComponent.h"
+#include "ui/SkellyLookAndFeel.h"
+
+class SkellyConsoleApplication final : public juce::JUCEApplication
+{
+public:
+    const juce::String getApplicationName() override    { return "Skelly Console"; }
+    const juce::String getApplicationVersion() override { return SKELLY_VERSION_STRING; }
+    bool moreThanOneInstanceAllowed() override          { return false; }
+
+    void initialise(const juce::String& commandLine) override
+    {
+        juce::PropertiesFile::Options opts;
+        opts.applicationName     = "SkellyConsole";
+        opts.filenameSuffix      = ".settings";
+        opts.folderName          = "Skelly Audio/Skelly Console";
+        opts.osxLibrarySubFolder = "Application Support";
+        appProperties.setStorageParameters(opts);
+
+        lookAndFeel = std::make_unique<skelly::SkellyLookAndFeel>();
+        juce::LookAndFeel::setDefaultLookAndFeel(lookAndFeel.get());
+
+        engine = std::make_unique<skelly::AudioEngine>();
+        engine->initialise();
+
+        // Load session passed via .skellyconsole double-click, or auto-restore last session
+        const auto cliFile = juce::File(commandLine.unquoted().trim());
+        const auto lastSession = getAutoSessionFile();
+        if (cliFile.existsAsFile() && cliFile.hasFileExtension(".skellyconsole"))
+            engine->loadSessionFromFile(cliFile);
+        else if (lastSession.existsAsFile())
+            engine->loadSessionFromFile(lastSession);
+
+        mainWindow = std::make_unique<MainWindow>(getApplicationName(), *engine, appProperties);
+    }
+
+    void anotherInstanceStarted(const juce::String& commandLine) override
+    {
+        if (mainWindow != nullptr)
+        {
+            mainWindow->setMinimised(false);
+            mainWindow->toFront(true);
+        }
+        const auto cliFile = juce::File(commandLine.unquoted().trim());
+        if (engine != nullptr && cliFile.existsAsFile() && cliFile.hasFileExtension(".skellyconsole"))
+            engine->loadSessionFromFile(cliFile);
+    }
+
+    void unhandledException(const std::exception* e, const juce::String& sourceFilename, int lineNumber) override
+    {
+        const auto logFile = getAppDataDir().getChildFile("crash.log");
+        logFile.getParentDirectory().createDirectory();
+        logFile.appendText(juce::Time::getCurrentTime().toISO8601(true)
+                           + " | Unhandled exception at " + sourceFilename + ":" + juce::String(lineNumber)
+                           + " | " + (e != nullptr ? juce::String(e->what()) : "unknown") + "\n");
+    }
+
+    void shutdown() override
+    {
+        if (mainWindow != nullptr)
+        {
+            if (auto* props = appProperties.getUserSettings())
+            {
+                props->setValue("windowBounds", mainWindow->getWindowStateAsString());
+                props->saveIfNeeded();
+            }
+            mainWindow = nullptr;
+        }
+        if (engine != nullptr)
+        {
+            const auto autoFile = getAutoSessionFile();
+            autoFile.getParentDirectory().createDirectory();
+            engine->saveSessionToFile(autoFile);
+            engine->shutdown();
+            engine = nullptr;
+        }
+        juce::LookAndFeel::setDefaultLookAndFeel(nullptr);
+        lookAndFeel = nullptr;
+        appProperties.closeFiles();
+    }
+
+    void systemRequestedQuit() override { quit(); }
+
+private:
+    static juce::File getAppDataDir()
+    {
+        return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
+            .getChildFile("Skelly Audio")
+            .getChildFile("Skelly Console");
+    }
+
+    static juce::File getAutoSessionFile()
+    {
+        return getAppDataDir().getChildFile("last_session.skellyconsole");
+    }
+
+    class MainWindow final : public juce::DocumentWindow
+    {
+    public:
+        MainWindow(const juce::String& name, skelly::AudioEngine& audioEngine, juce::ApplicationProperties& props)
+            : DocumentWindow(name + " v" + juce::String(SKELLY_VERSION_STRING),
+                             juce::Colour(0xff06080a),
+                             DocumentWindow::allButtons)
+        {
+            setUsingNativeTitleBar(true);
+            setContentOwned(new skelly::MainComponent(audioEngine), true);
+            setResizable(true, true);
+            setResizeLimits(1180, 680, 3840, 2160);
+
+            bool restored = false;
+            if (auto* userProps = props.getUserSettings())
+            {
+                const auto saved = userProps->getValue("windowBounds");
+                if (saved.isNotEmpty())
+                    restored = restoreWindowStateFromString(saved);
+            }
+            if (!restored)
+                centreWithSize(1360, 820);
+
+            setVisible(true);
+        }
+
+        void closeButtonPressed() override
+        {
+            juce::JUCEApplication::getInstance()->systemRequestedQuit();
+        }
+    };
+
+    juce::ApplicationProperties appProperties;
+    std::unique_ptr<skelly::SkellyLookAndFeel> lookAndFeel;
+    std::unique_ptr<skelly::AudioEngine> engine;
+    std::unique_ptr<MainWindow> mainWindow;
+};
+
+START_JUCE_APPLICATION(SkellyConsoleApplication)
