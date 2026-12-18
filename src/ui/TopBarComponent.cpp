@@ -165,7 +165,7 @@ namespace skelly
                 mode = 2;
             }
             if (mode != 0)
-                timing = juce::String(engine.getSampleRate() / 1000.0, engine.getSampleRate() == 44100 ? 1 : 0)
+                timing = juce::String(engine.getSampleRate() / 1000.0, 1).trimCharactersAtEnd("0").trimCharactersAtEnd(".")
                        + " kHz\n" + juce::String(engine.getBufferSize()) + " smp";
         }
         devicePill.setStatus(device, timing, mode);
