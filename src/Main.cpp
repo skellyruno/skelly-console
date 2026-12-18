@@ -12,6 +12,13 @@ public:
 
     void initialise(const juce::String& commandLine) override
     {
+        if (commandLine.startsWith("--ui-smoke-dir="))
+        {
+            const auto output = juce::File(commandLine.fromFirstOccurrenceOf("=", false, false).unquoted());
+            setApplicationReturnValue(renderUiSmoke(output) ? 0 : 1);
+            quit();
+            return;
+        }
         juce::PropertiesFile::Options opts;
         opts.applicationName     = "SkellyConsole";
         opts.filenameSuffix      = ".settings";
@@ -84,6 +91,29 @@ public:
     void systemRequestedQuit() override { quit(); }
 
 private:
+    static bool renderUiSmoke(const juce::File& output)
+    {
+        if (output.createDirectory().failed())
+            return false;
+        skelly::SkellyLookAndFeel theme;
+        skelly::AudioEngine inactiveEngine;
+        skelly::MainComponent mixer(inactiveEngine);
+        mixer.setLookAndFeel(&theme);
+        juce::PNGImageFormat png;
+        auto capture = [&](const char* name, int inputs, int width, int height)
+        {
+            inactiveEngine.setActiveChannelCount(inputs);
+            mixer.setSize(width, height);
+            auto stream = output.getChildFile(name).createOutputStream();
+            const auto image = mixer.createComponentSnapshot(mixer.getLocalBounds());
+            return stream != nullptr && image.isValid() && png.writeImageToStream(image, *stream);
+        };
+        const bool passed = capture("console-wide.png", 4, 1360, 820)
+                         && capture("console-compact-eight.png", 8, 1180, 680);
+        mixer.setLookAndFeel(nullptr);
+        return passed;
+    }
+
     static juce::File getAppDataDir()
     {
         return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)

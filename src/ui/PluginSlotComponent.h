@@ -21,7 +21,7 @@ namespace skelly
                 if (onLeftClick) onLeftClick();
                 return true;
             }
-            if (key == juce::KeyPress(juce::KeyPress::F10Key, juce::ModifierKeys::shiftModifier, 0))
+            if (key == juce::KeyPress(juce::KeyPress::F10Key, juce::ModifierKeys(juce::ModifierKeys::shiftModifier), 0))
             {
                 if (onRightClick) onRightClick();
                 return true;

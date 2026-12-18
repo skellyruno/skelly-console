@@ -91,9 +91,9 @@ namespace skelly
 
         g.setColour(palette::textSecondary);
         g.setFont(juce::FontOptions(10.0f, juce::Font::bold));
-        g.drawText("GLOBAL MONITOR FX", 12, 92, getWidth() - 24, 16, juce::Justification::centredLeft);
-        g.drawText("MONITOR ROUTING", 12, 248, getWidth() - 24, 16, juce::Justification::centredLeft);
-        g.drawText("OUTPUT", 12, 304, getWidth() - 24, 16, juce::Justification::centredLeft);
+        g.drawText("GLOBAL MONITOR FX", fxHeader, juce::Justification::centredLeft);
+        g.drawText("MONITOR ROUTING", routingHeader, juce::Justification::centredLeft);
+        g.drawText("OUTPUT", outputHeader, juce::Justification::centredLeft);
     }
 
     void MasterSectionComponent::resized()
@@ -102,7 +102,7 @@ namespace skelly
         r.removeFromTop(26);
 
         dawStatusLabel.setBounds(r.removeFromTop(48));
-        r.removeFromTop(26); // "GLOBAL MONITOR FX"
+        fxHeader = r.removeFromTop(26);
 
         for (int i = 0; i < kMaxGlobalMonitorFx; ++i)
         {
@@ -113,10 +113,10 @@ namespace skelly
         globalDelayLabel.setBounds(r.removeFromTop(16));
         r.removeFromTop(4);
         bypassButton.setBounds(r.removeFromTop(26));
-        r.removeFromTop(28); // "MONITOR ROUTING"
+        routingHeader = r.removeFromTop(28);
 
         routingBox.setBounds(r.removeFromTop(26));
-        r.removeFromTop(26); // "OUTPUT"
+        outputHeader = r.removeFromTop(26);
 
         // Bottom controls pinned
         auto btnRow = r.removeFromBottom(28);
@@ -134,7 +134,7 @@ namespace skelly
         r.removeFromBottom(10);
 
         // Centered stereo L/R output meters
-        auto meterBox = r.withSizeKeepingCentre(30, juce::jmax(60, r.getHeight()));
+        auto meterBox = r.withSizeKeepingCentre(30, juce::jmax(0, r.getHeight()));
         outMeterL.setBounds(meterBox.removeFromLeft(13));
         meterBox.removeFromLeft(4);
         outMeterR.setBounds(meterBox);

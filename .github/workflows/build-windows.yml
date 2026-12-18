@@ -28,6 +28,17 @@ jobs:
           $hash = (Get-FileHash dist/SkellyConsole.exe -Algorithm SHA256).Hash.ToLowerInvariant()
           "${{ github.sha }}" | Set-Content dist/SOURCE-REVISION.txt
           "$hash  SkellyConsole.exe" | Set-Content dist/SHA256SUMS.txt
+      - name: Render Windows JUCE UI smoke fixtures without audio devices
+        shell: pwsh
+        run: |
+          $output = Join-Path $pwd 'dist/ui-smoke'
+          $proc = Start-Process -FilePath (Join-Path $pwd 'dist/SkellyConsole.exe') -ArgumentList ('--ui-smoke-dir="' + $output + '"') -PassThru
+          if (-not $proc.WaitForExit(20000)) { Stop-Process -Id $proc.Id -Force; throw "UI smoke timed out" }
+          if ($proc.ExitCode -ne 0) { throw "UI smoke failed with exit $($proc.ExitCode)" }
+          foreach ($name in @('console-wide.png', 'console-compact-eight.png')) {
+            $image = Get-Item (Join-Path $output $name) -ErrorAction Stop
+            if ($image.Length -lt 8192) { throw "Incomplete UI snapshot: $name" }
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: SkellyConsole-Windows-x64
