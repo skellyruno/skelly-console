@@ -23,7 +23,18 @@ namespace skelly
         setColour(juce::ScrollBar::thumbColourId, juce::Colour(0xff575a5d));
         setColour(juce::ScrollBar::trackColourId, palette::bgBay);
 
+        setColour(juce::TextEditor::backgroundColourId, palette::bgBay);
+        setColour(juce::TextEditor::textColourId, palette::textPrimary);
+        setColour(juce::TextEditor::outlineColourId, palette::borderDark);
+        setColour(juce::TextEditor::focusedOutlineColourId, palette::iceCyan);
+        setColour(juce::TextEditor::highlightColourId, palette::iceCyan.withAlpha(0.28f));
         loadBlenderHardwareAssets();
+    }
+
+    juce::Font SkellyLookAndFeel::getTextButtonFont(juce::TextButton& button, int height)
+    {
+        const auto fontHeight = juce::jlimit(9.0f, 12.0f, static_cast<float>(height) * 0.50f);
+        return juce::Font(palette::print(fontHeight, button.getToggleState() ? juce::Font::bold : juce::Font::plain));
     }
 
     void SkellyLookAndFeel::loadBlenderHardwareAssets()
@@ -72,7 +83,7 @@ namespace skelly
         // 1. Milled recessed well
         g.setColour(palette::bgBay);
         g.fillEllipse(centre.x - radius, centre.y - radius, radius * 2.0f, radius * 2.0f);
-        g.setColour(juce::Colours::white.withAlpha(0.05f));
+        g.setColour(palette::edge.withAlpha(0.34f));
         g.drawEllipse(centre.x - radius, centre.y - radius, radius * 2.0f, radius * 2.0f, 1.0f);
 
         // 2. Silkscreened hairline tick marks
@@ -83,7 +94,7 @@ namespace skelly
             const float a = rotaryStartAngle + norm * (rotaryEndAngle - rotaryStartAngle) - juce::MathConstants<float>::halfPi;
             const float r0 = radius - 1.5f;
             const float r1 = radius - (i == numTicks / 2 ? 4.5f : 3.2f);
-            g.setColour(palette::textSecondary.withAlpha(i % 2 == 0 ? 0.55f : 0.29f));
+            g.setColour(palette::textSecondary.withAlpha(i % 2 == 0 ? 0.54f : 0.17f));
             g.drawLine(centre.x + std::cos(a) * r0, centre.y + std::sin(a) * r0,
                        centre.x + std::cos(a) * r1, centre.y + std::sin(a) * r1, 1.0f);
         }
@@ -134,14 +145,14 @@ namespace skelly
         g.fillEllipse(cap.translated(0.0f, capR * 0.14f));
         juce::ColourGradient bevel(juce::Colour(0xff666a70), cap.getX(), cap.getY(),
                                     juce::Colour(0xff05080b), cap.getRight(), cap.getBottom(), false);
-        bevel.addColour(0.35, juce::Colour(0xff37393e));
+        bevel.addColour(0.23, juce::Colour(0xff414c54));
         bevel.addColour(0.70, juce::Colour(0xff17191d));
         g.setGradientFill(bevel);
         g.fillEllipse(cap);
-        for (int ridge = 0; ridge < 32; ++ridge)
+        for (int ridge = 0; ridge < 40; ++ridge)
         {
-            const float a = juce::MathConstants<float>::twoPi * static_cast<float>(ridge) / 32.0f + angle;
-            g.setColour((ridge % 2 ? juce::Colours::white : juce::Colours::black).withAlpha(0.18f));
+            const float a = juce::MathConstants<float>::twoPi * static_cast<float>(ridge) / 40.0f + angle;
+            g.setColour((ridge % 2 ? juce::Colours::white : juce::Colours::black).withAlpha(0.12f));
             const float u = std::cos(a), v = std::sin(a);
             g.drawLine(centre.x + u * capR * 0.83f, centre.y + v * capR * 0.83f,
                        centre.x + u * capR * 0.96f, centre.y + v * capR * 0.96f, 0.75f);
@@ -154,6 +165,11 @@ namespace skelly
         g.fillEllipse(face);
         g.setColour(juce::Colours::white.withAlpha(0.10f));
         g.drawEllipse(face, 0.7f);
+        juce::Path capHighlight;
+        capHighlight.addCentredArc(centre.x, centre.y, capR * 0.62f, capR * 0.62f,
+                                   0.0f, -1.05f, 0.72f, true);
+        g.setColour(palette::silver.withAlpha(0.20f));
+        g.strokePath(capHighlight, juce::PathStrokeType(0.65f));
         juce::Path pointer;
         pointer.addRoundedRectangle(-1.05f, -capR * 0.75f, 2.1f, capR * 0.45f, 0.65f);
         g.setColour(palette::textPrimary.withAlpha(0.91f));
@@ -235,11 +251,11 @@ namespace skelly
         g.setColour(juce::Colours::black.withAlpha(0.80f));
         g.fillRoundedRectangle(cap.translated(0.0f, 3.0f), 4.0f);
 
-        juce::ColourGradient capGrad(juce::Colour(0xff414448), cap.getX(), cap.getY(),
+        juce::ColourGradient capGrad(juce::Colour(0xff505b62), cap.getX(), cap.getY(),
                                      juce::Colour(0xff282b30), cap.getX(), cap.getBottom(), false);
-        capGrad.addColour(0.24, juce::Colour(0xff13181d));
+        capGrad.addColour(0.24, juce::Colour(0xff252d34));
         capGrad.addColour(0.50, juce::Colour(0xff07090b));
-        capGrad.addColour(0.76, juce::Colour(0xff161c22));
+        capGrad.addColour(0.78, juce::Colour(0xff192127));
         g.setGradientFill(capGrad);
         g.fillRoundedRectangle(cap, 3.5f);
 
@@ -248,7 +264,7 @@ namespace skelly
         g.setColour(juce::Colours::white.withAlpha(0.22f));
         g.drawHorizontalLine(static_cast<int>(cap.getY()) + 1, cap.getX() + 2.0f, cap.getRight() - 2.0f);
 
-        for (float ridge : { -8.0f, -5.0f, 5.0f, 8.0f })
+        for (float ridge : { -6.0f, 6.0f })
         {
             g.setColour(juce::Colours::white.withAlpha(0.15f));
             g.drawHorizontalLine(static_cast<int>(cap.getCentreY() + ridge), cap.getX() + 4.0f, cap.getRight() - 4.0f);
@@ -273,7 +289,7 @@ namespace skelly
         if (outer.isEmpty()) return;
         const bool on = button.getToggleState();
         const auto state = colour.interpolatedWith(palette::bgPanel, 0.72f);
-        const auto top = state.brighter(isHovered ? 0.19f : 0.10f);
+        const auto top = state.brighter(isHovered ? 0.14f : 0.03f);
         auto body = outer.translated(0.0f, isDown ? 0.85f : 0.0f).reduced(0.6f);
         g.setColour(juce::Colours::black.withAlpha(0.65f));
         g.fillRoundedRectangle(outer.withTrimmedTop(1.5f), 3.5f);
@@ -282,8 +298,8 @@ namespace skelly
         g.fillRoundedRectangle(body, 3.5f);
         const bool focus = button.hasKeyboardFocus(false);
         g.setColour(focus ? palette::iceCyan : palette::borderLight.withAlpha(button.isEnabled() ? 0.9f : 0.48f));
-        g.drawRoundedRectangle(body, 3.5f, 0.8f);
-        g.setColour(juce::Colours::white.withAlpha(isDown ? 0.065f : 0.12f));
+        g.drawRoundedRectangle(body, 3.0f, focus ? 1.0f : 0.65f);
+        g.setColour(palette::silver.withAlpha(isDown ? 0.03f : 0.095f));
         g.drawHorizontalLine(juce::roundToInt(body.getY()) + 1, body.getX() + 3.0f, body.getRight() - 3.0f);
         if (isHovered && button.isEnabled())
         {
@@ -292,7 +308,7 @@ namespace skelly
         }
         if (on)
         {
-            auto lamp = body.withSizeKeepingCentre(juce::jmin(26.0f, body.getWidth() * 0.55f), 1.6f)
+            auto lamp = body.withSizeKeepingCentre(juce::jmin(16.0f, body.getWidth() * 0.43f), 1.2f)
                             .withY(body.getBottom() - 3.1f);
             const auto lampTint = button.findColour(juce::TextButton::textColourOnId);
             g.setColour(lampTint.withAlpha(0.18f));
@@ -302,27 +318,38 @@ namespace skelly
         }
     }
 
+    void SkellyLookAndFeel::drawGlass(juce::Graphics& g, juce::Rectangle<float> bounds)
+    {
+        if (bounds.isEmpty()) return;
+        const auto r = bounds.reduced(0.5f);
+        g.setColour(palette::bgBay.darker(0.22f));
+        g.fillRoundedRectangle(r, 4.0f);
+        juce::ColourGradient glass(juce::Colour(0xff141c21), r.getX(), r.getY(),
+                                   juce::Colour(0xff0a0e11), r.getX(), r.getBottom(), false);
+        glass.addColour(0.28, juce::Colour(0xff0b1014));
+        g.setGradientFill(glass);
+        g.fillRoundedRectangle(r.reduced(0.8f), 3.0f);
+        g.setColour(palette::edge.withAlpha(0.30f));
+        g.drawRoundedRectangle(r, 4.0f, 0.75f);
+    }
+
     void SkellyLookAndFeel::drawRackPanel(juce::Graphics& g, juce::Rectangle<float> body, bool inset)
     {
         if (body.isEmpty()) return;
         g.setColour(juce::Colours::black.withAlpha(0.60f));
         g.fillRoundedRectangle(body.withTrimmedTop(1.4f), 6.5f);
         auto face = body.reduced(0.7f);
-        const auto top = juce::Colour(inset ? 0xff131517 : 0xff222428);
-        const auto base = juce::Colour(inset ? 0xff0c0d0f : 0xff111215);
+        const auto top = juce::Colour(inset ? 0xff12171b : 0xff282e32);
+        const auto base = juce::Colour(inset ? 0xff0c1013 : 0xff15191d);
         juce::ColourGradient finish(top, face.getX() + face.getWidth() * 0.26f, face.getY(),
                                     base, face.getRight(), face.getBottom(), false);
-        finish.addColour(0.20, juce::Colour(inset ? 0xff101214 : 0xff1a1c20));
+        finish.addColour(0.18, juce::Colour(inset ? 0xff11171b : 0xff1d2327));
         g.setGradientFill(finish);
         g.fillRoundedRectangle(face, 6.0f);
         g.setColour(palette::borderLight.withAlpha(inset ? 0.66f : 0.9f));
-        if (!inset)
-        {
-            g.drawHorizontalLine(juce::roundToInt(face.getBottom()) - 3, face.getX() + 8.0f, face.getRight() - 8.0f);
-            g.drawVerticalLine(juce::roundToInt(face.getX()) + 2, face.getY() + 7.0f, face.getBottom() - 7.0f);
-        }
-        g.drawRoundedRectangle(face, 6.0f, 0.75f);
-        g.setColour(juce::Colours::white.withAlpha(inset ? 0.065f : 0.115f));
+
+        g.drawRoundedRectangle(face, 5.0f, 0.75f);
+        g.setColour(palette::silver.withAlpha(inset ? 0.045f : 0.13f));
         g.drawHorizontalLine(juce::roundToInt(face.getY()) + 1, face.getX() + 7.0f, face.getRight() - 7.0f);
     }
 

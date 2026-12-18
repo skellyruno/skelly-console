@@ -143,15 +143,16 @@ private:
         if (passed)
         {
             const auto before = range->getText();
-            passed = next->isEnabled() && !previous->isEnabled() && before.contains("VIEW 01-");
+            passed = next->isEnabled() && !previous->isEnabled() && before.contains("View 01-");
             next->onClick();
-            passed = passed && previous->isEnabled() && range->getText().contains("VIEW 02-")
+            passed = passed && previous->isEnabled() && range->getText().contains("View 02-")
                      && capture("console-rack-paged.png", 8, 640, 380);
             previous->onClick();
             passed = passed && range->getText() == before;
         }
         passed = passed && capture("console-studio-default.png", 2, 700, 565)
-                        && capture("console-studio-125.png", 2, 700, 565, 1.25f);
+                        && capture("console-studio-125.png", 2, 700, 565, 1.25f)
+                        && capture("console-studio-150.png", 2, 700, 565, 1.50f);
         inactiveEngine.getChannel(0).setInputGainDb(5.5f);
         inactiveEngine.getChannel(0).setFaderDb(-8.0f);
         inactiveEngine.getChannel(0).setMonitorEnabled(false);

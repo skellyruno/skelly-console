@@ -1,5 +1,9 @@
 # Changelog — Skelly Console
 
+## 1.7.0 · Premium faceplate
+
+A quieter hardware finish for the existing Console. New type hierarchy, calmer meters, simpler module dividers and a quieter expansion bay leave room for the real controls. Nothing from the 1.6 workflow was removed. See the [40-change visual audit](UI_AUDIT_1_7.md).
+
 ## 1.6.0 · Console workflow and finishing pass
 
 More legible signal flow, compact FX access, precise rack navigation, and separate L/R peak readouts. Silent startup, default channel pair and session format are preserved. See [the 40-change audit](UI_AUDIT_1_6.md).

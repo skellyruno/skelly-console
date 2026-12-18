@@ -47,15 +47,13 @@ namespace skelly
     void TopBarComponent::InterfaceDisplay::paintButton(juce::Graphics& g, bool hover, bool pressed)
     {
         auto bezel = getLocalBounds().toFloat().reduced(0.5f);
-        g.setGradientFill(juce::ColourGradient(juce::Colour(0xff3c3f45), 0.0f, bezel.getY(),
-            juce::Colour(0xff121416), 0.0f, bezel.getBottom(), false));
-        g.fillRoundedRectangle(bezel, 5.0f);
-        g.setColour(hover || hasKeyboardFocus(false) ? palette::iceCyan.withAlpha(0.75f) : palette::borderLight);
-        g.drawRoundedRectangle(bezel, 5.0f, 0.9f);
-        auto well = bezel.reduced(2.7f);
-        g.setGradientFill(juce::ColourGradient(juce::Colour(0xff080a0b), 0.0f, well.getY(),
-            pressed ? juce::Colour(0xff081017) : juce::Colour(0xff15191c), 0.0f, well.getBottom(), false));
-        g.fillRoundedRectangle(well, 3.0f);
+        SkellyLookAndFeel::drawGlass(g, bezel);
+        if (hover || pressed || hasKeyboardFocus(false))
+        {
+            g.setColour(palette::iceCyan.withAlpha(hover ? 0.65f : 0.85f));
+            g.drawRoundedRectangle(bezel.reduced(0.7f), 4.0f, 0.8f);
+        }
+        auto well = bezel.reduced(2.5f);
         g.setColour(juce::Colours::white.withAlpha(0.14f));
         g.drawHorizontalLine(static_cast<int>(bezel.getY()) + 1, bezel.getX() + 4.0f, bezel.getRight() - 4.0f);
 
@@ -71,17 +69,17 @@ namespace skelly
         g.setColour(palette::borderDark);
         g.drawVerticalLine(right.getX(), well.getY() + 6.0f, well.getBottom() - 6.0f);
         g.setColour(mode == 0 ? palette::textMuted : led);
-        g.setFont(juce::FontOptions(10.0f, juce::Font::bold));
+        g.setFont(palette::digits(10.5f, juce::Font::bold));
         const auto info = right.toFloat().reduced(2.0f, 2.0f);
-        g.setColour(led.withAlpha(mode == 0 ? 0.06f : 0.10f));
+        g.setColour(led.withAlpha(mode == 0 ? 0.028f : 0.055f));
         g.fillRoundedRectangle(info, 2.0f);
         g.setColour(mode == 0 ? palette::textSecondary : led);
         g.drawFittedText(timing, right.reduced(3, 2), juce::Justification::centred, 2);
         g.setColour(palette::textSecondary);
-        g.setFont(juce::FontOptions(9.0f, juce::Font::bold));
-        g.drawText("INTERFACE", row.removeFromTop(13).withTrimmedTop(2), juce::Justification::centredLeft);
+        g.setFont(palette::print(9.0f, juce::Font::bold));
+        g.drawText("Audio interface", row.removeFromTop(13).withTrimmedTop(2), juce::Justification::centredLeft);
         g.setColour(palette::textPrimary);
-        g.setFont(juce::FontOptions(11.5f, juce::Font::bold));
+        g.setFont(palette::print(12.5f, juce::Font::bold));
         g.drawFittedText(device, row.withTrimmedBottom(3).withTrimmedRight(3), juce::Justification::centredLeft, 1);
         juce::Path caret;
         const auto cx = well.getRight() - 6.0f;
@@ -113,9 +111,9 @@ namespace skelly
 
         dspLabel.setText("DSP OFF", juce::dontSendNotification);
         dspLabel.setJustificationType(juce::Justification::centredRight);
-        dspLabel.setFont(juce::FontOptions(11.5f, juce::Font::bold));
+        dspLabel.setFont(palette::digits(11.5f, juce::Font::bold));
         dspLabel.setColour(juce::Label::textColourId, palette::emerald);
-        dspLabel.setColour(juce::Label::backgroundColourId, palette::bgBay);
+        dspLabel.setColour(juce::Label::backgroundColourId, juce::Colours::transparentBlack);
         dspLabel.setJustificationType(juce::Justification::centred);
         dspLabel.setTooltip("Audio callback load. Shows OFF when no audio is running.");
         addAndMakeVisible(dspLabel);
@@ -147,26 +145,25 @@ namespace skelly
     void TopBarComponent::paint(juce::Graphics& g)
     {
         const auto r = getLocalBounds().toFloat();
-        g.setGradientFill(juce::ColourGradient(juce::Colour(0xff232529), 0.0f, 0.0f,
-            juce::Colour(0xff101113), 0.0f, r.getBottom(), false));
+        juce::ColourGradient rail(juce::Colour(0xff333b40), r.getWidth()*0.25f, 0.0f,
+                                  juce::Colour(0xff12171a), r.getWidth()*0.46f, r.getBottom(), false);
+        rail.addColour(0.48, juce::Colour(0xff1b2226));
+        g.setGradientFill(rail);
         g.fillAll();
-        g.setColour(juce::Colours::white.withAlpha(0.12f));
+        g.setColour(palette::silver.withAlpha(0.22f));
         g.drawHorizontalLine(1, 0.0f, r.getRight());
         g.setColour(juce::Colour(0xff06090b));
         g.drawHorizontalLine(getHeight() - 1, 0.0f, r.getRight());
         g.setColour(palette::borderDark);
         g.drawVerticalLine(113, 9.0f, r.getBottom() - 9.0f);
-        g.setColour(palette::bgBay);
-        g.fillRoundedRectangle(10.0f, 8.0f, 34.0f, 34.0f, 5.0f);
-        g.setColour(palette::borderLight);
-        g.drawRoundedRectangle(10.5f, 8.5f, 33.0f, 33.0f, 5.0f, 0.75f);
+        SkellyLookAndFeel::drawGlass(g, { 10.0f, 8.0f, 34.0f, 34.0f });
         g.drawImage(SkellyLookAndFeel::getEmblem(), juce::Rectangle<float>(13, 11, 28, 28));
         g.setColour(palette::textPrimary);
-        g.setFont(juce::FontOptions(15.0f, juce::Font::bold));
-        g.drawText("SKELLY", 47, 8, 66, 20, juce::Justification::centredLeft);
+        g.setFont(palette::print(17.0f, juce::Font::bold));
+        g.drawText("SKELLY", 49, 7, 61, 22, juce::Justification::centredLeft);
         g.setColour(palette::textSecondary);
-        g.setFont(juce::FontOptions(8.5f, juce::Font::bold));
-        g.drawText("CONSOLE", 48, 27, 63, 11, juce::Justification::centredLeft);
+        g.setFont(palette::print(8.5f, juce::Font::bold));
+        g.drawText("C O N S O L E", 50, 29, 60, 11, juce::Justification::centredLeft);
     }
 
     void TopBarComponent::resized()
@@ -212,15 +209,15 @@ namespace skelly
                        + " kHz\n" + juce::String(engine.getBufferSize()) + " smp";
         }
         devicePill.setStatus(device, timing, mode);
-        audioButton.setButtonText("SETUP");
+        audioButton.setButtonText("Setup");
         audioButton.setColour(juce::TextButton::textColourOffId,
-                              engine.isAudioRunning() ? palette::emerald : palette::textPrimary);
+                              engine.isAudioRunning() ? palette::iceCyan : palette::textPrimary);
         const int dsp = engine.isAudioRunning() ? juce::roundToInt(engine.getDspLoadPercent()) : 0;
         dspLabel.setText(engine.isAudioRunning() ? "DSP " + juce::String(dsp) + "%" : "DSP OFF",
                          juce::dontSendNotification);
         dspLabel.setColour(juce::Label::textColourId,
                            !engine.isAudioRunning() ? palette::textMuted :
-                           (dsp > 75 ? palette::crimson : (dsp > 45 ? palette::amber : palette::emerald)));
+                           (dsp > 75 ? palette::crimson : (dsp > 45 ? palette::amber : palette::textSecondary)));
     }
 
     void TopBarComponent::showFileMenu()

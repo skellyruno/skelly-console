@@ -7,9 +7,9 @@ namespace skelly
     {
         mic.setTooltip("Show the next input strip and name it Mic; this does not change the interface mode");
         line.setTooltip("Show the next input strip and name it Line; this does not change the interface mode");
-        mic.setColour(juce::TextButton::textColourOffId, palette::emerald);
+        mic.setColour(juce::TextButton::textColourOffId, palette::textPrimary);
         mic.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff19211d));
-        line.setColour(juce::TextButton::textColourOffId, palette::iceCyan);
+        line.setColour(juce::TextButton::textColourOffId, palette::iceCyan.brighter(0.25f));
         line.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff171e22));
         addAndMakeVisible(mic);
         addAndMakeVisible(line);
@@ -24,11 +24,11 @@ namespace skelly
             lf->drawHexScrew(g, box.getX() + 10.0f, box.getY() + 10.0f, 5.5f);
             lf->drawHexScrew(g, box.getRight() - 10.0f, box.getBottom() - 10.0f, 5.5f);
         }
-        g.setColour(palette::borderLight.withAlpha(0.68f));
-        g.drawRoundedRectangle(box.reduced(7.0f), 3.0f, 0.75f);
+        g.setColour(palette::edge.withAlpha(0.23f));
+        g.drawHorizontalLine(33, 13.0f, box.getRight() - 13.0f);
         g.setColour(palette::textMuted);
-        g.setFont(juce::FontOptions(8.5f, juce::Font::bold));
-        g.drawText("EXPANSION BAY", 9, 13, getWidth() - 18, 14, juce::Justification::centred);
+        g.setFont(palette::print(8.5f, juce::Font::bold));
+        g.drawText("INPUT EXPANSION", 9, 14, getWidth() - 18, 14, juce::Justification::centred);
         for (int i = 0; i < kNumConsoleChannels; ++i)
         {
             const float mid = static_cast<float>(getWidth()) / 2.0f;
@@ -37,29 +37,31 @@ namespace skelly
             g.fillRoundedRectangle(mid - 31.0f + 8.0f * static_cast<float>(i),
                                    static_cast<float>(getHeight() - 25), 5.0f, 2.5f, 0.6f);
         }
-        const auto cy = getHeight() / 2 - 32;
-        const auto cx = getWidth() / 2;
-        g.setColour(palette::bgPanel);
-        g.fillEllipse(static_cast<float>(cx - 15), static_cast<float>(cy - 30), 30.0f, 30.0f);
-        g.setColour(palette::borderLight);
-        g.drawEllipse(static_cast<float>(cx - 15), static_cast<float>(cy - 30), 30.0f, 30.0f, 1.0f);
-        g.setColour(palette::iceCyan);
-        g.setFont(juce::FontOptions(18.0f));
-        g.drawText("+", cx - 15, cy - 30, 30, 28, juce::Justification::centred);
+        const auto cy = getHeight() / 2 - 35;
+        const auto cx = static_cast<float>(getWidth()) * 0.5f;
+        juce::Path jack;
+        jack.addEllipse(cx - 8.5f, static_cast<float>(cy - 22), 17.0f, 17.0f);
+        g.setColour(palette::bgBay);
+        g.fillPath(jack);
+        g.setColour(palette::edge.withAlpha(0.60f));
+        g.strokePath(jack, juce::PathStrokeType(1.2f));
+        g.fillEllipse(cx - 2.25f, static_cast<float>(cy) - 15.5f, 4.5f, 4.5f);
         g.setColour(palette::textPrimary);
-        g.setFont(juce::FontOptions(12.0f, juce::Font::bold));
-        g.drawText("ADD INPUT STRIP", 6, cy + 9, getWidth() - 12, 17, juce::Justification::centred);
+        g.setFont(palette::print(14.0f, juce::Font::bold));
+        g.drawText("Add a strip", 8, cy + 7, getWidth() - 16, 20, juce::Justification::centred);
         g.setColour(palette::textMuted);
-        g.setFont(juce::FontOptions(10.0f));
-        g.drawText(juce::String(remaining) + (remaining == 1 ? " SLOT FREE" : " SLOTS FREE"),
-                   8, cy + 29, getWidth() - 16, 15, juce::Justification::centred);
+        g.setFont(palette::digits(10.0f));
+        g.drawText(juce::String(remaining) + (remaining == 1 ? " free slot" : " free slots"),
+                   8, getHeight() - 43, getWidth() - 16, 15, juce::Justification::centred);
     }
 
     void MainComponent::AddInputPanel::resized()
     {
-        const int y = getHeight() / 2 + 24;
-        mic.setBounds(15, y, getWidth() - 30, 24);
-        line.setBounds(15, y + 29, getWidth() - 30, 24);
+        const int y = getHeight() / 2 + 1;
+        const int w = juce::jmin(114, getWidth() - 25);
+        const int x = (getWidth() - w) / 2;
+        mic.setBounds(x, y, w, 25);
+        line.setBounds(x, y + 30, w, 25);
     }
 
     MainComponent::MainComponent(AudioEngine& engineRef)
@@ -70,7 +72,7 @@ namespace skelly
         rackViewport.setScrollBarsShown(false, true);
         rackViewport.setScrollBarThickness(9);
         addAndMakeVisible(rackViewport);
-        rackStatus.setFont(juce::FontOptions(10.0f, juce::Font::bold));
+        rackStatus.setFont(palette::print(10.0f, juce::Font::bold));
         rackStatus.setComponentID("rack-range");
         rackStatus.setTooltip("Shows which input strips are in view");
         rackLeft.setComponentID("rack-left");
@@ -128,13 +130,15 @@ namespace skelly
 
         cachedChassisBg = juce::Image(juce::Image::RGB, w, h, true);
         juce::Graphics cg(cachedChassisBg);
-        cg.setGradientFill(juce::ColourGradient(juce::Colour(0xff16171a), 0.0f, 40.0f,
+        cg.setGradientFill(juce::ColourGradient(juce::Colour(0xff141a1e), 0.0f, 40.0f,
             palette::bgChassis, static_cast<float>(w) * 0.6f, static_cast<float>(h), false));
         cg.fillAll();
+        cg.setColour(juce::Colours::black.withAlpha(0.45f));
+        cg.drawHorizontalLine(h - 1, 0.0f, static_cast<float>(w));
         // Cache a restrained anodized brush pattern. No per-frame texture work.
         for (int y = 52; y < h; ++y)
         {
-            const float alpha = (y * 17 % 11 == 0) ? 0.010f : (y % 3 == 0 ? 0.004f : 0.0f);
+            const float alpha = (y * 17 % 19 == 0) ? 0.009f : (y % 4 == 0 ? 0.003f : 0.0f);
             if (alpha <= 0.0f) continue;
             cg.setColour(juce::Colours::white.withAlpha(alpha));
             cg.drawHorizontalLine(y, 0.0f, static_cast<float>(w));
@@ -148,7 +152,7 @@ namespace skelly
         else
             g.fillAll(palette::bgChassis);
         const auto seam = rackViewport.getBounds().getRight() + 4;
-        g.setColour(palette::borderDark);
+        g.setColour(palette::edge.withAlpha(0.21f));
         g.drawVerticalLine(seam, 57.0f, static_cast<float>(getHeight() - 8));
     }
 
@@ -233,9 +237,9 @@ namespace skelly
         const bool overflow = rack.getWidth() > rackViewport.getWidth();
         rackLeft.setEnabled(current.getX() > 0);
         rackRight.setEnabled(current.getRight() < rack.getWidth());
-        auto label = juce::String("INPUTS   /   ") + juce::String(active) + " OF " + juce::String(kNumConsoleChannels);
+        auto label = juce::String("Input rack   ") + juce::String(active) + "/" + juce::String(kNumConsoleChannels);
         if (overflow && last >= first)
-            label += "   /   VIEW " + juce::String(first + 1).paddedLeft('0', 2)
+            label += "    |    View " + juce::String(first + 1).paddedLeft('0', 2)
                    + "-" + juce::String(last + 1).paddedLeft('0', 2);
         rackStatus.setText(label, juce::dontSendNotification);
     }

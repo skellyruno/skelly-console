@@ -6,12 +6,12 @@ namespace skelly
 {
     namespace palette
     {
-        static const juce::Colour bgChassis     { 0xff08090b };
-        static const juce::Colour bgStrip       { 0xff121316 };
-        static const juce::Colour bgBay         { 0xff090a0c };
-        static const juce::Colour bgPanel       { 0xff1a1c20 };
-        static const juce::Colour borderDark    { 0xff282a2e };
-        static const juce::Colour borderLight   { 0xff383b40 };
+        static const juce::Colour bgChassis     { 0xff090c0f };
+        static const juce::Colour bgStrip       { 0xff13171a };
+        static const juce::Colour bgBay         { 0xff080b0e };
+        static const juce::Colour bgPanel       { 0xff1d2328 };
+        static const juce::Colour borderDark    { 0xff262d32 };
+        static const juce::Colour borderLight   { 0xff3c454c };
 
         static const juce::Colour emerald       { 0xff39ff1b }; // Print inserts & active hardware LED
         static const juce::Colour emeraldDim    { 0xff1b2620 };
@@ -19,9 +19,29 @@ namespace skelly
         static const juce::Colour amber         { 0xfff5a623 }; // Latency warning & meter hot zone
         static const juce::Colour crimson       { 0xffff3b5c }; // Clip / Mute
 
-        static const juce::Colour textPrimary   { 0xffedece7 };
-        static const juce::Colour textSecondary { 0xffb6b6ad };
-        static const juce::Colour textMuted     { 0xff94968e };
+        static const juce::Colour textPrimary   { 0xfff1eee8 };
+        static const juce::Colour textSecondary { 0xffc3c4be };
+        static const juce::Colour textMuted     { 0xffa0a8a9 };
+        static const juce::Colour edge     { 0xff62717c };
+        static const juce::Colour silver   { 0xffd3d7d5 };
+
+        inline juce::FontOptions print(float size, int style = juce::Font::plain)
+        {
+           #if JUCE_WINDOWS
+            return juce::FontOptions("Segoe UI", size, style);
+           #else
+            return juce::FontOptions(size, style);
+           #endif
+        }
+
+        inline juce::FontOptions digits(float size, int style = juce::Font::plain)
+        {
+           #if JUCE_WINDOWS
+            return juce::FontOptions("Consolas", size, style);
+           #else
+            return juce::FontOptions(juce::Font::getDefaultMonospacedFontName(), size, style);
+           #endif
+        }
     } // namespace palette
 
     class SkellyLookAndFeel final : public juce::LookAndFeel_V4
@@ -42,6 +62,8 @@ namespace skelly
                                   bool shouldDrawButtonAsHighlighted,
                                   bool shouldDrawButtonAsDown) override;
 
+        juce::Font getTextButtonFont(juce::TextButton&, int buttonHeight) override;
+        static void drawGlass(juce::Graphics&, juce::Rectangle<float>);
         static void drawRackPanel(juce::Graphics&, juce::Rectangle<float>, bool inset = false);
         void drawHexScrew(juce::Graphics& g, float cx, float cy, float diameter) const;
         void drawBrushedChassis(juce::Graphics& g, juce::Rectangle<int> bounds) const;

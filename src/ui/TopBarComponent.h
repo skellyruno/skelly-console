@@ -22,7 +22,7 @@ namespace skelly
 
         AudioEngine& engine;
 
-        juce::TextButton fileButton   { "SESSION" };
+        juce::TextButton fileButton   { "Session" };
         class HistoryButton final : public juce::Button
         {
         public:
@@ -45,8 +45,8 @@ namespace skelly
         };
         InterfaceDisplay devicePill;
         juce::Label      dspLabel;
-        juce::TextButton scanButton   { "SCAN VST3" };
-        juce::TextButton audioButton  { "SETUP" };
+        juce::TextButton scanButton   { "Scan VST3" };
+        juce::TextButton audioButton  { "Setup" };
 
         std::unique_ptr<juce::FileChooser> fileChooser;
     };

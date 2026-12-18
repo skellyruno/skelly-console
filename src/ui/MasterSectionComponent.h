@@ -32,7 +32,7 @@ namespace skelly
             PluginSlotComponent(true), PluginSlotComponent(true)
         };
         juce::Label globalDelayLabel;
-        juce::TextButton bypassButton { "BYPASS" };
+        juce::TextButton bypassButton { "Bypass" };
 
         juce::Label routingBox;
         LevelMeter outMeterL { true };
@@ -40,8 +40,8 @@ namespace skelly
 
         juce::Slider levelKnob;
         juce::Label  levelValueLabel;
-        juce::TextButton monoButton { "MONO" };
-        juce::TextButton dimButton  { "DIM" };
-        juce::TextButton muteButton { "MUTE" };
+        juce::TextButton monoButton { "Mono" };
+        juce::TextButton dimButton  { "Dim" };
+        juce::TextButton muteButton { "Mute" };
     };
 } // namespace skelly

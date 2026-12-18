@@ -31,7 +31,7 @@ namespace skelly
         gainValueLabel.setComponentID("input-gain-" + juce::String(chIndex));
         gainValueLabel.setText("0.0 dB", juce::dontSendNotification);
         gainValueLabel.setJustificationType(juce::Justification::centredRight);
-        gainValueLabel.setFont(juce::FontOptions(11.0f, juce::Font::bold));
+        gainValueLabel.setFont(palette::digits(11.5f, juce::Font::bold));
         gainValueLabel.setColour(juce::Label::textColourId, palette::textPrimary);
         addAndMakeVisible(gainValueLabel);
 
@@ -88,7 +88,7 @@ namespace skelly
         addChildComponent(fxBank);
         latencyLabel.setText("NO DELAY", juce::dontSendNotification);
         latencyLabel.setJustificationType(juce::Justification::centredRight);
-        latencyLabel.setFont(juce::FontOptions(10.0f, juce::Font::bold));
+        latencyLabel.setFont(palette::print(10.0f, juce::Font::bold));
         latencyLabel.setColour(juce::Label::textColourId, palette::textMuted);
         addAndMakeVisible(latencyLabel);
 
@@ -127,7 +127,7 @@ namespace skelly
         faderValueLabel.setComponentID("cue-fader-" + juce::String(chIndex));
         faderValueLabel.setText("0.0 dB", juce::dontSendNotification);
         faderValueLabel.setJustificationType(juce::Justification::centred);
-        faderValueLabel.setFont(juce::FontOptions(11.5f, juce::Font::bold));
+        faderValueLabel.setFont(palette::digits(12.0f, juce::Font::bold));
         faderValueLabel.setColour(juce::Label::backgroundColourId, palette::bgBay);
         faderValueLabel.setColour(juce::Label::textColourId, palette::textPrimary);
         addAndMakeVisible(faderValueLabel);
@@ -138,10 +138,10 @@ namespace skelly
         scribbleStrip.setTooltip("Double-click to rename this strip");
         lastStripName = ch.getName();
         scribbleStrip.setJustificationType(juce::Justification::centred);
-        scribbleStrip.setFont(juce::FontOptions(11.5f, juce::Font::bold));
-        scribbleStrip.setColour(juce::Label::backgroundColourId, palette::bgBay);
+        scribbleStrip.setFont(palette::print(12.5f, juce::Font::bold));
+        scribbleStrip.setColour(juce::Label::backgroundColourId, juce::Colour(0xff141b1e));
         scribbleStrip.setColour(juce::Label::textColourId, palette::textPrimary);
-        scribbleStrip.setColour(juce::Label::outlineColourId, palette::borderDark);
+        scribbleStrip.setColour(juce::Label::outlineColourId, palette::edge.withAlpha(0.48f));
         scribbleStrip.onTextChange = [this]()
         {
             engine.getChannel(chIndex).setName(scribbleStrip.getText());
@@ -161,53 +161,57 @@ namespace skelly
         const bool mic = ch.getName().startsWithIgnoreCase("Mic ");
         const auto accent = line ? palette::iceCyan : mic ? palette::emerald : palette::textSecondary;
         g.setColour(palette::textPrimary);
-        g.setFont(juce::FontOptions(14.0f, juce::Font::bold));
+        g.setFont(palette::digits(16.0f, juce::Font::bold));
         g.drawText(juce::String(chIndex + 1).paddedLeft('0', 2), 9, 7, 25, 21, juce::Justification::centredLeft);
-        g.setFont(juce::FontOptions(9.5f, juce::Font::bold));
-        const juce::Rectangle<float> type(34.0f, 11.0f, 35.0f, 13.0f);
-        g.setColour(accent.withAlpha(0.10f));
-        g.fillRoundedRectangle(type, 2.0f);
-        g.setColour(accent.withAlpha(0.72f));
-        g.drawRoundedRectangle(type.reduced(0.4f), 2.0f, 0.7f);
-        g.drawText(line ? "LINE" : mic ? "MIC" : "IN", type.toNearestInt(), juce::Justification::centred);
+        g.setColour(accent.withAlpha(0.83f));
+        g.fillRoundedRectangle(36.0f, 12.0f, 2.0f, 9.0f, 0.8f);
+        g.setFont(palette::print(10.5f, juce::Font::bold));
+        g.drawText(line ? "Line" : mic ? "Mic" : "Input", 42, 8, 38, 17, juce::Justification::centredLeft);
         if (!stripStatus.isEmpty())
         {
             g.setColour(lastCueState == 2 ? palette::crimson : palette::textMuted);
             g.drawText(lastCueState == 2 ? "MUTED" : lastCueState == 0 ? "CUE OFF" : "",
                        stripStatus, juce::Justification::centredRight);
         }
-        g.setColour(palette::borderLight);
-        g.drawHorizontalLine(28, 8.0f, body.getRight() - 8.0f);
+        g.setColour(palette::edge.withAlpha(0.35f));
+        g.drawHorizontalLine(29, 9.0f, body.getRight() - 9.0f);
         g.setColour(palette::textMuted);
-        g.drawFittedText("TRIM", gainCaption, juce::Justification::centredLeft, 1, 0.65f);
-        g.setFont(juce::FontOptions(9.0f, juce::Font::bold));
-        g.drawText("PRE", preCaption, juce::Justification::centredLeft);
+        g.drawFittedText("Trim", gainCaption, juce::Justification::centredLeft, 1, 0.65f);
+        g.setFont(palette::print(9.0f, juce::Font::bold));
+        g.drawText("Pre", preCaption, juce::Justification::centredLeft);
         if (!cueWell.isEmpty())
         {
-            g.setColour(palette::bgBay.withAlpha(0.60f));
-            g.fillRoundedRectangle(cueWell.toFloat(), 3.8f);
-            g.setColour(palette::borderDark);
-            g.drawRoundedRectangle(cueWell.toFloat().reduced(0.4f), 3.8f, 0.8f);
+            const auto well = cueWell.toFloat();
+            juce::ColourGradient depth(juce::Colour(0xff11161a), well.getX(), well.getY(),
+                                       juce::Colour(0xff161b1e), well.getX(), well.getBottom(), false);
+            g.setGradientFill(depth);
+            g.fillRoundedRectangle(well, 3.0f);
+            g.setColour(palette::bgBay.withAlpha(0.78f));
+            g.drawHorizontalLine(juce::roundToInt(well.getY())+1, well.getX()+3.0f, well.getRight()-3.0f);
         }
-        g.setFont(juce::FontOptions(10.0f, juce::Font::bold));
+        g.setFont(palette::print(10.0f, juce::Font::bold));
         g.setColour(palette::textSecondary);
-        g.drawText("PRINT INSERTS", printHeader, juce::Justification::centredLeft);
+        g.drawText("Print inserts", printHeader, juce::Justification::centredLeft);
         if (!panHeader.isEmpty())
         {
             g.setColour(palette::iceCyan);
-            g.drawText(getHeight() < 360 ? "PAN" : "CUE PAN", panHeader, juce::Justification::centredLeft);
+            g.drawText(getHeight() < 360 ? "Pan" : "Cue pan", panHeader, juce::Justification::centredLeft);
             const auto value = juce::roundToInt(pan.getValue() * 100.0);
             const auto direction = value == 0 ? juce::String("C") :
                 juce::String(value < 0 ? "L " : "R ") + juce::String(std::abs(value));
             g.setColour(palette::textSecondary);
             g.drawText(direction, panHeader, juce::Justification::centredRight);
         }
-        g.setColour(ch.getLoadedPrintCount() > 0 ? accent : palette::textMuted);
-        g.drawText(juce::String(ch.getLoadedPrintCount()) + " / 8", printHeader, juce::Justification::centredRight);
-
-        if (faderScale.getHeight() > 85)
+        if (const auto loaded = ch.getLoadedPrintCount(); loaded > 0)
         {
-            g.setFont(juce::FontOptions(9.0f));
+            g.setFont(palette::digits(10.5f, juce::Font::bold));
+            g.setColour(accent);
+            g.drawText(juce::String(loaded) + "/8", printHeader, juce::Justification::centredRight);
+        }
+
+        if (faderScale.getHeight() > 70)
+        {
+            g.setFont(palette::digits(9.5f));
             constexpr float marks[] { 12.0f, 6.0f, 0.0f, -6.0f, -12.0f, -24.0f, -48.0f };
             for (auto mark : marks)
             {
@@ -288,7 +292,7 @@ namespace skelly
             ++entry;
         }
 
-        latencyLabel.setBounds(r.removeFromTop(14));
+        latencyLabel.setBounds(r.removeFromTop(compact ? 11 : 14));
         monFxBadge.setBounds(r.removeFromTop(21));
         r.removeFromTop(compact ? 2 : 5);
         if (compact)
@@ -306,16 +310,16 @@ namespace skelly
         scribbleStrip.setBounds(r.removeFromBottom(22));
         auto monitors = r.removeFromBottom(21);
         mute.setBounds(monitors.removeFromRight(juce::jmin(41, monitors.getWidth() / 3 + 7)));
-        mute.setButtonText("MUTE");
+        mute.setButtonText("Mute");
         monitors.removeFromRight(3);
         monitorButton.setBounds(monitors);
-        monitorButton.setButtonText("MONITOR");
+        monitorButton.setButtonText("Listen");
         r.removeFromBottom(3);
         faderValueLabel.setBounds(r.removeFromBottom(16));
         r.removeFromBottom(3);
 
         cueWell = r.expanded(2, 1);
-        faderScale = r.removeFromLeft(r.getHeight() > 85 ? 22 : 0).reduced(0, 8);
+        faderScale = r.removeFromLeft(r.getHeight() > 86 ? 23 : 0).reduced(0, 8);
         faderMeter.setBounds(r.removeFromRight(12).reduced(0, 4));
         r.removeFromRight(4);
         fader.setBounds(r);
@@ -368,18 +372,18 @@ namespace skelly
         const double latMs = ch.getTotalPrintLatencyMs();
         if (latMs > 0.05)
         {
-            latencyLabel.setText("+" + juce::String(latMs, 1) + " MS", juce::dontSendNotification);
+            latencyLabel.setText("+" + juce::String(latMs, 1) + " ms print", juce::dontSendNotification);
             latencyLabel.setColour(juce::Label::textColourId, palette::amber);
         }
         else
         {
-            latencyLabel.setText("0 MS INSERT DELAY", juce::dontSendNotification);
+            latencyLabel.setText("", juce::dontSendNotification);
             latencyLabel.setColour(juce::Label::textColourId, palette::textMuted);
         }
 
         const int monCount = ch.getLoadedMonitorCount();
-        monFxBadge.setButtonText(monCount ? "CUE FX  /  " + juce::String(monCount)
-                                        : "CUE FX  +");
+        monFxBadge.setButtonText(monCount ? "Cue FX   " + juce::String(monCount)
+                                        : "Cue FX   +");
         monFxBadge.setColour(juce::TextButton::textColourOffId, monCount ? palette::iceCyan : palette::textSecondary);
         if (!scribbleStrip.isBeingEdited())
         {

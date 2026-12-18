@@ -70,7 +70,8 @@ namespace skelly
                 else if (ceilingDb >= -9.0f) col = palette::amber;
 
                 const bool lit = (i < litSegs);
-                g.setColour(lit ? col : palette::borderLight.withAlpha(0.56f));
+                g.setColour(lit ? (ceilingDb < -9.0f ? col.interpolatedWith(palette::bgBay, 0.19f) : col)
+                               : palette::borderLight.withAlpha(0.50f));
 
                 juce::Rectangle<float> cell;
                 if (isVertical)

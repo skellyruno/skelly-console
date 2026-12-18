@@ -10,7 +10,7 @@ namespace skelly
     public:
         std::function<void()> onLeftClick;
         std::function<void()> onRightClick;
-        juce::String emptyCaption { "+ ADD VST3" };
+        juce::String emptyCaption { "+   VST3" };
         int slotNumber = 0;
 
         explicit PluginSlotComponent(bool isMonitorSlot = false)
@@ -67,17 +67,17 @@ namespace skelly
                                   palette::bgBay, 0.0f, r.getBottom(), false));
                 g.fillRoundedRectangle(r, 2.5f);
             }
-            g.setColour(isLoaded ? (isBypassed ? palette::borderLight : accent.withAlpha(0.40f))
-                                 : palette::borderDark);
+            g.setColour(isLoaded ? (isBypassed ? palette::borderLight : accent.withAlpha(0.28f))
+                                 : palette::borderDark.withAlpha(0.78f));
             if (hasKeyboardFocus(false) || isMouseOver()) g.setColour(accent);
             g.drawRoundedRectangle(r, 3.0f, 1.0f);
 
             if (!isLoaded)
             {
                 g.setColour(palette::textSecondary);
-                g.setFont(juce::FontOptions(10.0f, juce::Font::bold));
-                g.drawFittedText(emptyCaption, getLocalBounds().reduced(4, 0),
-                                 juce::Justification::centred, 1);
+                g.setFont(palette::print(10.0f, juce::Font::bold));
+                g.drawFittedText(emptyCaption, getLocalBounds().reduced(7, 0),
+                                 juce::Justification::centredLeft, 1, 0.75f);
                 return;
             }
 
@@ -89,15 +89,15 @@ namespace skelly
 
             // Plugin name
             g.setColour(isBypassed ? palette::textSecondary : palette::textPrimary);
-            g.setFont(juce::FontOptions(11.0f, juce::Font::bold));
+            g.setFont(palette::print(11.0f, juce::Font::bold));
             auto titleBox = getLocalBounds().withTrimmedLeft(15).withTrimmedRight(4);
             if (slotNumber > 0 && getWidth() > 97)
             {
                 const auto index = titleBox.removeFromRight(19);
-                g.setFont(juce::FontOptions(9.0f, juce::Font::bold));
+                g.setFont(palette::print(9.0f, juce::Font::bold));
                 g.setColour(palette::textMuted);
                 g.drawText(juce::String(slotNumber).paddedLeft('0', 2), index, juce::Justification::centredRight);
-                g.setFont(juce::FontOptions(11.0f, juce::Font::bold));
+                g.setFont(palette::print(11.0f, juce::Font::bold));
                 g.setColour(isBypassed ? palette::textSecondary : palette::textPrimary);
             }
             g.drawText(pluginName, titleBox,

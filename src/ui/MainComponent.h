@@ -33,7 +33,7 @@ namespace skelly
             void paint(juce::Graphics&) override;
             void resized() override;
             int remaining = 0;
-            juce::TextButton mic { "+ ADD MIC" }, line { "+ ADD LINE" };
+            juce::TextButton mic { "+    Mic" }, line { "+    Line" };
         };
 
         AudioEngine& engine;

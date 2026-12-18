@@ -4,10 +4,10 @@ namespace skelly
 {
     MasterSectionComponent::MasterSectionComponent(AudioEngine& engineRef) : engine(engineRef)
     {
-        dawStatusLabel.setText("INPUT OFF  |  USE SETUP", juce::dontSendNotification);
+        dawStatusLabel.setText("Input off  |  Setup", juce::dontSendNotification);
         dawStatusLabel.setJustificationType(juce::Justification::centredLeft);
-        dawStatusLabel.setFont(juce::FontOptions(10.5f, juce::Font::bold));
-        dawStatusLabel.setColour(juce::Label::backgroundColourId, palette::bgBay);
+        dawStatusLabel.setFont(palette::print(10.5f, juce::Font::bold));
+        dawStatusLabel.setColour(juce::Label::backgroundColourId, juce::Colours::transparentBlack);
         dawStatusLabel.setColour(juce::Label::textColourId, palette::textSecondary);
         dawStatusLabel.setJustificationType(juce::Justification::centred);
         addAndMakeVisible(dawStatusLabel);
@@ -17,7 +17,7 @@ namespace skelly
             auto& s = globalFxSlots[static_cast<size_t>(i)];
             s.setTitle("Global monitor effect " + juce::String(i + 1));
             s.slotNumber = i + 1;
-            s.emptyCaption = "+ ROOM FX";
+            s.emptyCaption = "+   Room FX";
             s.onLeftClick = [this, i]()
             {
                 if (engine.getGlobalMonitorSlot(i).isLoaded())
@@ -30,7 +30,7 @@ namespace skelly
         }
 
         globalDelayLabel.setText("HEARD, NOT RECORDED   NO DELAY", juce::dontSendNotification);
-        globalDelayLabel.setFont(juce::FontOptions(9.5f, juce::Font::bold));
+        globalDelayLabel.setFont(palette::print(9.5f, juce::Font::bold));
         globalDelayLabel.setColour(juce::Label::textColourId, palette::textMuted);
         addAndMakeVisible(globalDelayLabel);
 
@@ -42,22 +42,22 @@ namespace skelly
 
         // This output is fixed to the device's configured stereo pair, not a selector.
         routingBox.setText("MAIN  L / R", juce::dontSendNotification);
-        routingBox.setFont(juce::FontOptions(11.0f, juce::Font::bold));
+        routingBox.setFont(palette::print(11.0f, juce::Font::bold));
         routingBox.setColour(juce::Label::backgroundColourId, palette::bgBay);
         routingBox.setColour(juce::Label::textColourId, palette::textPrimary);
-        routingBox.setColour(juce::Label::outlineColourId, palette::borderDark);
+        routingBox.setColour(juce::Label::outlineColourId, palette::edge.withAlpha(0.21f));
         routingBox.setTooltip("Fixed stereo pair. Configure the device outputs in Setup.");
         addAndMakeVisible(routingBox);
 
         peakReadout.setComponentID("monitor-peak");
         peakReadout.setText("--", juce::dontSendNotification);
         peakReadout.setColour(juce::Label::textColourId, palette::textPrimary);
-        peakReadout.setFont(juce::FontOptions(19.0f, juce::Font::bold));
+        peakReadout.setFont(palette::digits(25.0f, juce::Font::bold));
         peakReadout.setJustificationType(juce::Justification::centredLeft);
         addAndMakeVisible(peakReadout);
         for (auto* readout : { &leftReadout, &rightReadout, &ceilingReadout })
         {
-            readout->setFont(juce::FontOptions(10.0f, juce::Font::bold));
+            readout->setFont(palette::digits(11.0f, juce::Font::plain));
             readout->setColour(juce::Label::textColourId, palette::textSecondary);
             readout->setJustificationType(juce::Justification::centredLeft);
             addChildComponent(*readout);
@@ -91,7 +91,7 @@ namespace skelly
         levelValueLabel.setComponentID("monitor-level");
         levelValueLabel.setText("0.0 dB", juce::dontSendNotification);
         levelValueLabel.setJustificationType(juce::Justification::centred);
-        levelValueLabel.setFont(juce::FontOptions(12.0f, juce::Font::bold));
+        levelValueLabel.setFont(palette::digits(13.0f, juce::Font::bold));
         levelValueLabel.setColour(juce::Label::backgroundColourId, palette::bgBay);
         levelValueLabel.setColour(juce::Label::textColourId, palette::textPrimary);
         addAndMakeVisible(levelValueLabel);
@@ -125,29 +125,23 @@ namespace skelly
         if (auto* lf = dynamic_cast<SkellyLookAndFeel*>(&getLookAndFeel()))
             lf->drawHexScrew(g, body.getRight() - 11.0f, body.getY() + 11.0f, 6.0f);
         g.setColour(palette::textPrimary);
-        g.setFont(juce::FontOptions(12.0f, juce::Font::bold));
-        g.setColour(palette::iceCyan.withAlpha(0.88f));
-        g.fillRoundedRectangle(10.0f, 11.0f, 3.0f, 10.0f, 1.0f);
-        g.setColour(palette::textPrimary);
-        g.drawText("MONITOR OUTPUT", 19, 7, getWidth() - 32, 18, juce::Justification::centredLeft);
-        g.setGradientFill(juce::ColourGradient(juce::Colour(0xff07090b), 0.0f, static_cast<float>(peakBay.getY()),
-            juce::Colour(0xff101316), 0.0f, static_cast<float>(peakBay.getBottom()), false));
-        g.fillRoundedRectangle(peakBay.toFloat(), 5.0f);
-        g.setColour(palette::borderLight);
-        g.drawRoundedRectangle(peakBay.toFloat().reduced(0.5f), 5.0f, 1.0f);
+        g.setFont(palette::print(15.0f, juce::Font::bold));
+        g.drawText("Monitor", 10, 6, getWidth() - 28, 22, juce::Justification::centredLeft);
+        g.setColour(palette::edge.withAlpha(0.30f));
+        g.drawHorizontalLine(49, 9.0f, body.getRight() - 9.0f);
+        SkellyLookAndFeel::drawGlass(g, peakBay.toFloat());
         g.setColour(palette::textSecondary);
-        g.setFont(juce::FontOptions(10.0f, juce::Font::bold));
-        g.drawText("CALIBRATION FX", fxHeader, juce::Justification::centredLeft);
-        g.drawText("FIXED OUTPUT PAIR", routingHeader, juce::Justification::centredLeft);
-        g.drawText("MONITOR LEVEL", outputHeader, juce::Justification::centredLeft);
+        g.setFont(palette::print(10.0f, juce::Font::bold));
+        g.drawText("Calibration FX", fxHeader, juce::Justification::centredLeft);
+        g.drawText("Output pair", routingHeader, juce::Justification::centredLeft);
+        g.drawText("Monitor level", outputHeader, juce::Justification::centredLeft);
         if (levelPlate.getHeight() >= 65)
         {
-            g.setColour(palette::bgBay.withAlpha(0.53f));
-            g.fillRoundedRectangle(levelPlate.toFloat().reduced(0.0f, 2.0f), 4.0f);
-            g.setColour(palette::borderDark);
-            g.drawRoundedRectangle(levelPlate.toFloat().reduced(0.5f, 2.0f), 4.0f, 0.75f);
+            g.setColour(palette::edge.withAlpha(0.21f));
+            g.drawHorizontalLine(levelPlate.getBottom() - 1, static_cast<float>(levelPlate.getX() + 3),
+                                 static_cast<float>(levelPlate.getRight() - 3));
             const int y = levelKnob.getBottom() - 19;
-            g.setFont(juce::FontOptions(9.0f));
+            g.setFont(palette::print(9.0f));
             g.setColour(palette::textMuted);
             g.drawText("-60", levelPlate.getX() + 8, y, 33, 14, juce::Justification::centred);
             g.drawText("+12", levelPlate.getRight() - 41, y, 33, 14, juce::Justification::centred);
@@ -162,15 +156,15 @@ namespace skelly
         if (peakBay.getHeight() >= 28)
         {
             g.setColour(palette::textSecondary);
-            g.setFont(juce::FontOptions(10.0f, juce::Font::bold));
-            g.drawText("SAMPLE PEAK", peakBay.withTrimmedLeft(8).withHeight(17), juce::Justification::centredLeft);
-            g.setFont(juce::FontOptions(9.0f));
+            g.setFont(palette::print(10.0f, juce::Font::bold));
+            g.drawText("Sample peak", peakBay.withTrimmedLeft(9).withHeight(17), juce::Justification::centredLeft);
+            g.setFont(palette::digits(9.5f));
             if (peakBay.getHeight() > 60)
-                g.drawText("dBFS", peakBay.getX() + 8, peakBay.getY() + 39, 56, 13, juce::Justification::centredLeft);
+                g.drawText("dBFS", peakBay.getX() + 9, peakBay.getY() + 44, 56, 13, juce::Justification::centredLeft);
             for (auto* meter : { &outMeterL, &outMeterR })
                 g.drawText(meter == &outMeterL ? "L" : "R", meter->getX(), meter->getY()-13,
                            meter->getWidth(), 12, juce::Justification::centred);
-            if (outMeterL.getHeight() > 85)
+            if (outMeterL.getHeight() > 99)
             {
                 for (int db : { 0, -12, -24, -36, -48, -60 })
                 {
@@ -264,13 +258,13 @@ namespace skelly
         segments.removeFromLeft(6);
         outMeterR.setBounds(segments);
         const auto display = meter.withTrimmedRight(29);
-        peakReadout.setBounds(display.withHeight(22));
-        const bool enoughSpace = peakBay.getHeight() >= 112;
+        peakReadout.setBounds(display.withHeight(26));
+        const bool enoughSpace = peakBay.getHeight() >= 120;
         for (auto* readout : { &leftReadout, &rightReadout, &ceilingReadout })
             readout->setVisible(enoughSpace);
-        leftReadout.setBounds(display.withTrimmedTop(45).withHeight(15));
-        rightReadout.setBounds(display.withTrimmedTop(61).withHeight(15));
-        ceilingReadout.setBounds(display.withTrimmedTop(84).withHeight(15));
+        leftReadout.setBounds(display.withTrimmedTop(52).withHeight(15));
+        rightReadout.setBounds(display.withTrimmedTop(68).withHeight(15));
+        ceilingReadout.setBounds(display.withTrimmedTop(89).withHeight(15));
     }
 
     void MasterSectionComponent::refreshTelemetry()
@@ -291,7 +285,7 @@ namespace skelly
         const float peak = juce::jmax(left, right);
         peakReadout.setColour(juce::Label::textColourId,
             !running ? palette::textMuted : peak >= 1.0f ? palette::crimson : palette::textPrimary);
-        peakReadout.setText(!running ? "--" : peak <= 0.0001f ? "-inf"
+        peakReadout.setText(!running ? "-" : peak <= 0.0001f ? "-inf"
                             : juce::String(juce::Decibels::gainToDecibels(peak), 1),
                             juce::dontSendNotification);
         const auto format = [running](float value)
@@ -305,22 +299,22 @@ namespace skelly
                                        : "AUDIO OFF", juce::dontSendNotification);
         ceilingReadout.setColour(juce::Label::textColourId, peak >= 1.0f || engine.isMute()
                                ? palette::crimson : palette::textMuted);
-        routingBox.setText(engine.isMono() ? "MONO TO L / R" : "STEREO L / R", juce::dontSendNotification);
+        routingBox.setText(engine.isMono() ? "Mono to L/R" : "Stereo L/R", juce::dontSendNotification);
         updateMonitorRows();
 
         if (!running)
         {
-            dawStatusLabel.setText("INPUT OFF  |  USE SETUP", juce::dontSendNotification);
+            dawStatusLabel.setText("Input off  |  Setup", juce::dontSendNotification);
             dawStatusLabel.setColour(juce::Label::textColourId, palette::textSecondary);
         }
         else if (engine.isDawConnected())
         {
-            dawStatusLabel.setText("DAW LINK ACTIVE", juce::dontSendNotification);
+            dawStatusLabel.setText("DAW link active", juce::dontSendNotification);
             dawStatusLabel.setColour(juce::Label::textColourId, palette::emerald);
         }
         else
         {
-            dawStatusLabel.setText(engine.isSimulatedMode() ? "SIMULATION  /  NO MIC" : "HARDWARE ON  /  NO DAW", juce::dontSendNotification);
+            dawStatusLabel.setText(engine.isSimulatedMode() ? "Simulation  |  No mic" : "Hardware  |  No DAW", juce::dontSendNotification);
             dawStatusLabel.setColour(juce::Label::textColourId,
                                      engine.isSimulatedMode() ? palette::iceCyan : palette::amber);
         }
@@ -337,8 +331,8 @@ namespace skelly
                                 || engine.isGlobalFxBypassed());
         globalDelayLabel.setColour(juce::Label::textColourId, ms > 0.05 ? palette::amber : palette::textMuted);
         globalDelayLabel.setText(
-            ms > 0.05 ? ("MONITOR ONLY  |  +" + juce::String(ms, 1) + " MS FX")
-                      : "MONITOR ONLY  |  0 MS FX",
+            ms > 0.05 ? ("Monitor only  |  +" + juce::String(ms, 1) + " ms")
+                      : "Monitor only",
             juce::dontSendNotification);
     }
 
