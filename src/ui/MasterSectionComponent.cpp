@@ -161,6 +161,8 @@ namespace skelly
         }
         if (peakBay.getHeight() >= 28)
         {
+            g.setColour(palette::textSecondary);
+            g.setFont(juce::FontOptions(10.0f, juce::Font::bold));
             g.drawText("SAMPLE PEAK", peakBay.withTrimmedLeft(8).withHeight(17), juce::Justification::centredLeft);
             g.setFont(juce::FontOptions(9.0f));
             if (peakBay.getHeight() > 60)

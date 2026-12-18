@@ -186,7 +186,13 @@ private:
         inactiveEngine.setOutputLevelDb(0.0f);
         inactiveEngine.setMute(false);
         inactiveEngine.setSimulatedMode(true);
-        passed = passed && inactiveEngine.isAudioRunning() && inactiveEngine.isSimulatedMode()
+        // The simulation worker starts asynchronously. Capture observed audio, not its initial zero state.
+        const auto simulationDeadline = juce::Time::getMillisecondCounterHiRes() + 1200.0;
+        while (juce::jmax(inactiveEngine.getOutputPeakL(), inactiveEngine.getOutputPeakR()) <= 0.001f
+               && juce::Time::getMillisecondCounterHiRes() < simulationDeadline)
+            juce::Thread::sleep(5);
+        passed = passed && juce::jmax(inactiveEngine.getOutputPeakL(), inactiveEngine.getOutputPeakR()) > 0.001f
+                        && inactiveEngine.isAudioRunning() && inactiveEngine.isSimulatedMode()
                         && inactiveEngine.getDeviceManager().getCurrentAudioDevice() == nullptr
                         && capture("console-interface-simulated.png", 2, 700, 565);
         inactiveEngine.stopAudio();
