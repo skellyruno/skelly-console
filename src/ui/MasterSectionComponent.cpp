@@ -6,7 +6,7 @@ namespace skelly
     {
         dawStatusLabel.setText("INPUT OFF  /  INTERFACE", juce::dontSendNotification);
         dawStatusLabel.setJustificationType(juce::Justification::centredLeft);
-        dawStatusLabel.setFont(juce::FontOptions(11.0f));
+        dawStatusLabel.setFont(juce::FontOptions(10.5f, juce::Font::bold));
         dawStatusLabel.setColour(juce::Label::backgroundColourId, palette::bgBay);
         dawStatusLabel.setColour(juce::Label::textColourId, palette::textSecondary);
         dawStatusLabel.setJustificationType(juce::Justification::centred);
@@ -16,7 +16,7 @@ namespace skelly
         {
             auto& s = globalFxSlots[static_cast<size_t>(i)];
             s.setTitle("Global monitor effect " + juce::String(i + 1));
-            s.emptyCaption = "+ ADD CALIBRATION FX";
+            s.emptyCaption = "+ ROOM FX";
             s.onLeftClick = [this, i]()
             {
                 if (engine.getGlobalMonitorSlot(i).isLoaded())
@@ -37,16 +37,23 @@ namespace skelly
         bypassButton.onClick = [this]() { engine.setGlobalFxBypassed(bypassButton.getToggleState()); };
         addAndMakeVisible(bypassButton);
 
-        routingBox.addItem("Main L / R", 1);
-        routingBox.setEnabled(false); // The current engine writes only the configured stereo pair.
-        routingBox.setSelectedId(1, juce::dontSendNotification);
+        // This output is fixed to the device's configured stereo pair, not a selector.
+        routingBox.setText("MAIN  L / R", juce::dontSendNotification);
+        routingBox.setFont(juce::FontOptions(11.0f, juce::Font::bold));
+        routingBox.setColour(juce::Label::backgroundColourId, palette::bgBay);
+        routingBox.setColour(juce::Label::textColourId, palette::textPrimary);
+        routingBox.setColour(juce::Label::outlineColourId, palette::borderDark);
+        routingBox.setTooltip("Fixed stereo pair. Configure the device outputs in Setup.");
         addAndMakeVisible(routingBox);
 
+        peakReadout.setComponentID("monitor-peak");
         peakReadout.setText("--", juce::dontSendNotification);
         peakReadout.setColour(juce::Label::textColourId, palette::textPrimary);
-        peakReadout.setFont(juce::FontOptions(14.0f, juce::Font::bold));
+        peakReadout.setFont(juce::FontOptions(19.0f, juce::Font::bold));
         peakReadout.setJustificationType(juce::Justification::centredLeft);
         addAndMakeVisible(peakReadout);
+        outMeterL.setTitle("Left output sample peak");
+        outMeterR.setTitle("Right output sample peak");
         addAndMakeVisible(outMeterL);
         addAndMakeVisible(outMeterR);
 
@@ -63,8 +70,12 @@ namespace skelly
             levelValueLabel.setText(db <= -59.5f ? "-inf dB" : juce::String(db, 1) + " dB", juce::dontSendNotification);
         };
         levelKnob.setTitle("Monitor output level");
+        levelKnob.getProperties().set("skellyMasterWheel", true);
+        levelKnob.setColour(juce::Slider::rotarySliderFillColourId, palette::iceCyan);
+        levelKnob.setTooltip("Monitor output level. Double-click for unity.");
         addAndMakeVisible(levelKnob);
 
+        levelValueLabel.setComponentID("monitor-level");
         levelValueLabel.setText("0.0 dB", juce::dontSendNotification);
         levelValueLabel.setJustificationType(juce::Justification::centred);
         levelValueLabel.setFont(juce::FontOptions(12.0f, juce::Font::bold));
@@ -73,14 +84,21 @@ namespace skelly
         addAndMakeVisible(levelValueLabel);
 
         monoButton.setClickingTogglesState(true);
+        monoButton.setTooltip("Sum the monitor output to mono");
+        monoButton.setColour(juce::TextButton::textColourOnId, palette::iceCyan);
         monoButton.onClick = [this]() { engine.setMono(monoButton.getToggleState()); };
         addAndMakeVisible(monoButton);
 
         dimButton.setClickingTogglesState(true);
+        dimButton.setTooltip("Temporarily lower the monitor output");
+        dimButton.setColour(juce::TextButton::textColourOnId, palette::amber);
         dimButton.onClick = [this]() { engine.setDim(dimButton.getToggleState()); };
         addAndMakeVisible(dimButton);
 
         muteButton.setClickingTogglesState(true);
+        muteButton.setComponentID("monitor-mute");
+        muteButton.setTooltip("Mute the monitor output only");
+        muteButton.setColour(juce::TextButton::textColourOnId, palette::crimson);
         muteButton.setColour(juce::TextButton::buttonOnColourId, palette::crimson.darker(0.35f));
         muteButton.onClick = [this]() { engine.setMute(muteButton.getToggleState()); };
         addAndMakeVisible(muteButton);
@@ -95,7 +113,10 @@ namespace skelly
             lf->drawHexScrew(g, body.getRight() - 11.0f, body.getY() + 11.0f, 6.0f);
         g.setColour(palette::textPrimary);
         g.setFont(juce::FontOptions(12.0f, juce::Font::bold));
-        g.drawText("MONITOR OUTPUT", 10, 7, getWidth() - 20, 18, juce::Justification::centredLeft);
+        g.setColour(palette::iceCyan.withAlpha(0.88f));
+        g.fillRoundedRectangle(10.0f, 11.0f, 3.0f, 10.0f, 1.0f);
+        g.setColour(palette::textPrimary);
+        g.drawText("MONITOR OUTPUT", 19, 7, getWidth() - 32, 18, juce::Justification::centredLeft);
         g.setGradientFill(juce::ColourGradient(juce::Colour(0xff07090b), 0.0f, static_cast<float>(peakBay.getY()),
             juce::Colour(0xff101316), 0.0f, static_cast<float>(peakBay.getBottom()), false));
         g.fillRoundedRectangle(peakBay.toFloat(), 5.0f);
@@ -104,15 +125,27 @@ namespace skelly
         g.setColour(palette::textSecondary);
         g.setFont(juce::FontOptions(10.0f, juce::Font::bold));
         g.drawText("CALIBRATION FX", fxHeader, juce::Justification::centredLeft);
-        g.drawText("OUTPUT PAIR", routingHeader, juce::Justification::centredLeft);
+        g.drawText("FIXED OUTPUT PAIR", routingHeader, juce::Justification::centredLeft);
         g.drawText("MONITOR LEVEL", outputHeader, juce::Justification::centredLeft);
         if (peakBay.getHeight() >= 28)
         {
-            g.drawText("PEAK  /  dBFS", peakBay.withTrimmedLeft(8).withHeight(17),
-                       juce::Justification::centredLeft);
-            const int right = peakBay.getRight() - 8;
-            g.setFont(juce::FontOptions(8.0f));
-            g.drawText("L    R", right - 29, peakBay.getY() + 3, 27, 12, juce::Justification::centred);
+            g.drawText("SAMPLE PEAK", peakBay.withTrimmedLeft(8).withHeight(17), juce::Justification::centredLeft);
+            g.setFont(juce::FontOptions(9.0f));
+            if (peakBay.getHeight() > 60)
+                g.drawText("dBFS", peakBay.getX() + 8, peakBay.getY() + 39, 56, 13, juce::Justification::centredLeft);
+            for (auto* meter : { &outMeterL, &outMeterR })
+                g.drawText(meter == &outMeterL ? "L" : "R", meter->getX(), meter->getY()-13,
+                           meter->getWidth(), 12, juce::Justification::centred);
+            if (outMeterL.getHeight() > 85)
+            {
+                for (int db : { 0, -12, -24, -36, -48, -60 })
+                {
+                    const int y = outMeterL.getY() + juce::roundToInt((-db / 60.0f) * (outMeterL.getHeight()-1));
+                    g.setColour(db == 0 ? palette::amber : palette::textMuted);
+                    g.drawText(juce::String(db), outMeterL.getX()-25, y-5, 20, 10, juce::Justification::centredRight);
+                    g.drawHorizontalLine(y, static_cast<float>(outMeterL.getX()-4), static_cast<float>(outMeterL.getX()-1));
+                }
+            }
         }
     }
 
@@ -146,6 +179,9 @@ namespace skelly
         bypassButton.setBounds(fx.removeFromRight(58));
         fxHeader = fx;
         r.removeFromTop(3);
+        const bool fxGrid = compact && (visibleSlots & (visibleSlots - 1u)) != 0;
+        int tile = 0;
+        juce::Rectangle<int> row;
         for (int i = 0; i < kMaxGlobalMonitorFx; ++i)
         {
             auto& slot = globalFxSlots[static_cast<size_t>(i)];
@@ -153,8 +189,18 @@ namespace skelly
             slot.setVisible(show);
             if (show)
             {
-                slot.setBounds(r.removeFromTop(compact ? 15 : 21));
-                r.removeFromTop(2);
+                if (!fxGrid || tile % 2 == 0)
+                {
+                    row = r.removeFromTop(compact ? 16 : 21);
+                    r.removeFromTop(2);
+                }
+                if (fxGrid && tile % 2 == 0)
+                {
+                    slot.setBounds(row.removeFromLeft((row.getWidth() - 3) / 2));
+                    row.removeFromLeft(3);
+                }
+                else slot.setBounds(row);
+                ++tile;
             }
         }
         globalDelayLabel.setBounds(r.removeFromTop(16));
@@ -177,22 +223,32 @@ namespace skelly
         r.removeFromBottom(4);
 
         peakBay = r;
-        auto meter = r.reduced(8, 6).withTrimmedTop(9);
-        auto segments = meter.removeFromRight(27);
-        outMeterL.setBounds(segments.removeFromLeft(11));
-        segments.removeFromLeft(5);
+        auto meter = r.reduced(8, 6).withTrimmedTop(11);
+        auto segments = meter.removeFromRight(36);
+        outMeterL.setBounds(segments.removeFromLeft(15));
+        segments.removeFromLeft(6);
         outMeterR.setBounds(segments);
-        peakReadout.setBounds(meter.withTrimmedTop(8).withHeight(22));
+        peakReadout.setBounds(meter.withTrimmedRight(29).withHeight(22));
     }
 
     void MasterSectionComponent::refreshTelemetry()
     {
+        if (!levelKnob.isMouseButtonDown())
+            levelKnob.setValue(engine.getOutputLevelDb(), juce::dontSendNotification);
+        const auto db = levelKnob.getValue();
+        levelValueLabel.setText(db <= -59.5 ? "-inf dB" : juce::String(db, 1) + " dB", juce::dontSendNotification);
+        bypassButton.setToggleState(engine.isGlobalFxBypassed(), juce::dontSendNotification);
+        monoButton.setToggleState(engine.isMono(), juce::dontSendNotification);
+        dimButton.setToggleState(engine.isDim(), juce::dontSendNotification);
+        muteButton.setToggleState(engine.isMute(), juce::dontSendNotification);
         const bool running = engine.isAudioRunning();
         const float left = running ? engine.getOutputPeakL() : 0.0f;
         const float right = running ? engine.getOutputPeakR() : 0.0f;
         outMeterL.setLevelLinear(left);
         outMeterR.setLevelLinear(right);
         const float peak = juce::jmax(left, right);
+        peakReadout.setColour(juce::Label::textColourId,
+            !running ? palette::textMuted : peak >= 1.0f ? palette::crimson : palette::textPrimary);
         peakReadout.setText(!running ? "--" : peak <= 0.0001f ? "-inf"
                             : juce::String(juce::Decibels::gainToDecibels(peak), 1),
                             juce::dontSendNotification);
@@ -205,13 +261,14 @@ namespace skelly
         }
         else if (engine.isDawConnected())
         {
-            dawStatusLabel.setText("DAW CONNECTED  —  Skelly Console ASIO active", juce::dontSendNotification);
+            dawStatusLabel.setText("DAW LINK ACTIVE", juce::dontSendNotification);
             dawStatusLabel.setColour(juce::Label::textColourId, palette::emerald);
         }
         else
         {
             dawStatusLabel.setText(engine.isSimulatedMode() ? "SIMULATION  /  NO MIC" : "HARDWARE ON  /  NO DAW", juce::dontSendNotification);
-            dawStatusLabel.setColour(juce::Label::textColourId, palette::textSecondary);
+            dawStatusLabel.setColour(juce::Label::textColourId,
+                                     engine.isSimulatedMode() ? palette::iceCyan : palette::amber);
         }
 
         for (int i = 0; i < kMaxGlobalMonitorFx; ++i)
@@ -222,6 +279,7 @@ namespace skelly
         }
 
         const double ms = engine.getGlobalMonitorLatencyMs();
+        globalDelayLabel.setColour(juce::Label::textColourId, ms > 0.05 ? palette::amber : palette::textMuted);
         globalDelayLabel.setText(
             ms > 0.05 ? ("HEARD, NOT RECORDED   +" + juce::String(ms, 1) + " MS")
                       : "HEARD, NOT RECORDED   NO DELAY",
@@ -251,7 +309,7 @@ namespace skelly
             menu.addSubMenu("Load Room / Monitor VST3...", sub);
         }
 
-        menu.showMenuAsync(juce::PopupMenu::Options(), [this, slotIdx, types](int res)
+        menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(globalFxSlots[static_cast<size_t>(slotIdx)]), [this, slotIdx, types](int res)
         {
             if (res == 1) engine.openGlobalPluginEditor(slotIdx);
             else if (res == 2)

@@ -6,7 +6,13 @@ namespace skelly
         : engine(engineRef), chIndex(channelIndex)
     {
         auto& ch = engine.getChannel(chIndex);
-        monFxBadge.setButtonText("HEADPHONE FX  +");
+        monFxBadge.setButtonText("CUE FX  +");
+        gainKnob.getProperties().set("skellyBipolar", true);
+        gainKnob.setTooltip("Printed input gain (dB). Double-click for unity.");
+        pan.setTooltip("Monitor pan only. Double-click to center.");
+        fader.setTooltip("Monitor fader only. Double-click for unity.");
+        mute.setColour(juce::TextButton::textColourOnId, palette::crimson);
+        mute.setColour(juce::TextButton::buttonOnColourId, palette::crimson.darker(0.55f));
 
         gainKnob.setSliderStyle(juce::Slider::RotaryVerticalDrag);
         gainKnob.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
@@ -17,17 +23,19 @@ namespace skelly
         {
             const float db = static_cast<float>(gainKnob.getValue());
             engine.getChannel(chIndex).setInputGainDb(db);
-            gainValueLabel.setText(juce::String(db, 1), juce::dontSendNotification);
+            gainValueLabel.setText(juce::String(db, 1) + " dB", juce::dontSendNotification);
         };
         gainKnob.setTitle("Input gain, channel " + juce::String(chIndex + 1));
         addAndMakeVisible(gainKnob);
 
-        gainValueLabel.setText("0.0", juce::dontSendNotification);
+        gainValueLabel.setComponentID("input-gain-" + juce::String(chIndex));
+        gainValueLabel.setText("0.0 dB", juce::dontSendNotification);
         gainValueLabel.setJustificationType(juce::Justification::centredRight);
         gainValueLabel.setFont(juce::FontOptions(11.0f, juce::Font::bold));
         gainValueLabel.setColour(juce::Label::textColourId, palette::textPrimary);
         addAndMakeVisible(gainValueLabel);
 
+        inputMeter.setTitle("Printed input peak");
         addAndMakeVisible(inputMeter);
 
         hpf.setClickingTogglesState(true);
@@ -49,7 +57,10 @@ namespace skelly
         pan.setDoubleClickReturnValue(true, 0.0);
         pan.setTitle("Monitor pan, channel " + juce::String(chIndex + 1));
         pan.setValue(ch.getPan(), juce::dontSendNotification);
-        pan.onValueChange = [this]() { engine.getChannel(chIndex).setPan(static_cast<float>(pan.getValue())); };
+        pan.onValueChange = [this]() {
+            engine.getChannel(chIndex).setPan(static_cast<float>(pan.getValue()));
+            repaint(panHeader);
+        };
         addAndMakeVisible(pan);
 
         for (int i = 0; i < kMaxPrintInserts; ++i)
@@ -74,6 +85,7 @@ namespace skelly
         latencyLabel.setColour(juce::Label::textColourId, palette::textMuted);
         addAndMakeVisible(latencyLabel);
 
+        monitorButton.setComponentID("cue-monitor-" + juce::String(chIndex));
         monitorButton.setTooltip("Hear this input without changing the printed signal");
         monitorButton.setClickingTogglesState(true);
         monitorButton.setToggleState(ch.isMonitorEnabled(), juce::dontSendNotification);
@@ -102,8 +114,10 @@ namespace skelly
         fader.setTitle("Monitor fader, channel " + juce::String(chIndex + 1));
         addAndMakeVisible(fader);
 
+        faderMeter.setTitle("Monitor channel peak");
         addAndMakeVisible(faderMeter);
 
+        faderValueLabel.setComponentID("cue-fader-" + juce::String(chIndex));
         faderValueLabel.setText("0.0 dB", juce::dontSendNotification);
         faderValueLabel.setJustificationType(juce::Justification::centred);
         faderValueLabel.setFont(juce::FontOptions(11.5f, juce::Font::bold));
@@ -113,6 +127,9 @@ namespace skelly
 
         scribbleStrip.setText(ch.getName(), juce::dontSendNotification);
         scribbleStrip.setEditable(false, true, false);
+        scribbleStrip.setTitle("Input label, channel " + juce::String(chIndex + 1));
+        scribbleStrip.setTooltip("Double-click to rename this strip");
+        lastStripName = ch.getName();
         scribbleStrip.setJustificationType(juce::Justification::centred);
         scribbleStrip.setFont(juce::FontOptions(11.5f, juce::Font::bold));
         scribbleStrip.setColour(juce::Label::backgroundColourId, palette::bgBay);
@@ -140,11 +157,25 @@ namespace skelly
         g.drawText(juce::String(chIndex + 1).paddedLeft('0', 2), 9, 7, 25, 21, juce::Justification::centredLeft);
         g.setColour(accent.withAlpha(0.86f));
         g.setFont(juce::FontOptions(10.0f, juce::Font::bold));
-        g.drawText(line ? "LINE" : "MIC", 34, 7, getWidth() - 43, 21, juce::Justification::centredLeft);
+        g.fillRoundedRectangle(34.0f, 11.0f, 34.0f, 13.0f, 2.5f);
+        g.setColour(palette::bgBay);
+        g.drawText(line ? "LINE" : "MIC", 34, 10, 34, 14, juce::Justification::centred);
+        g.setColour(palette::borderLight);
+        g.drawHorizontalLine(28, 8.0f, body.getRight() - 8.0f);
         g.setColour(palette::textMuted);
         g.drawFittedText("GAIN", gainCaption, juce::Justification::centredLeft, 1, 0.65f);
         g.setColour(palette::textSecondary);
-        g.drawText("INSERTS", printHeader, juce::Justification::centredLeft);
+        g.drawText("PRINT INSERTS", printHeader, juce::Justification::centredLeft);
+        if (!panHeader.isEmpty())
+        {
+            g.setColour(palette::iceCyan);
+            g.drawText("CUE PAN", panHeader, juce::Justification::centredLeft);
+            const auto value = juce::roundToInt(pan.getValue() * 100.0);
+            const auto direction = value == 0 ? juce::String("C") :
+                juce::String(value < 0 ? "L " : "R ") + juce::String(std::abs(value));
+            g.setColour(palette::textSecondary);
+            g.drawText(direction, panHeader, juce::Justification::centredRight);
+        }
         g.setColour(ch.getLoadedPrintCount() > 0 ? accent : palette::textMuted);
         g.drawText(juce::String(ch.getLoadedPrintCount()) + " / 8", printHeader, juce::Justification::centredRight);
 
@@ -156,8 +187,10 @@ namespace skelly
             {
                 const int y = fader.getY() + juce::roundToInt(fader.getPositionOfValue(mark));
                 g.setColour(mark == 0.0f ? accent : palette::textMuted);
+                const auto end = static_cast<float>(faderScale.getRight()) + 2.0f;
+                g.drawHorizontalLine(y, end - (mark == 0.0f ? 5.0f : 2.5f), end);
                 g.drawText((mark > 0 ? "+" : "") + juce::String(juce::roundToInt(mark)),
-                           faderScale.getX(), y - 6, 20, 12, juce::Justification::centredRight);
+                           faderScale.getX(), y - 6, 17, 12, juce::Justification::centredRight);
             }
         }
     }
@@ -189,7 +222,7 @@ namespace skelly
         gainKnob.setBounds(gain.removeFromLeft(knob + 3).withSizeKeepingCentre(knob, knob));
         gain.removeFromLeft(5);
         gainCaption = gain.removeFromTop(15);
-        gainValueLabel.setBounds(gainCaption.removeFromRight(40));
+        gainValueLabel.setBounds(gainCaption.removeFromRight(compact ? 41 : 48));
         gain.removeFromTop(2);
         hpf.setBounds(gain.removeFromLeft(juce::jmax(0, (gain.getWidth()-4)/2)).removeFromTop(18));
         gain.removeFromLeft(4);
@@ -226,13 +259,15 @@ namespace skelly
 
         latencyLabel.setBounds(r.removeFromTop(14));
         monFxBadge.setBounds(r.removeFromTop(21));
-        r.removeFromTop(5);
+        r.removeFromTop(compact ? 2 : 5);
+        panHeader = compact ? juce::Rectangle<int>() : r.removeFromTop(14);
         pan.setBounds(r.removeFromTop(16));
         r.removeFromTop(4);
 
         scribbleStrip.setBounds(r.removeFromBottom(22));
         auto monitors = r.removeFromBottom(21);
-        mute.setBounds(monitors.removeFromRight(23));
+        mute.setBounds(monitors.removeFromRight(juce::jmin(41, monitors.getWidth() / 3)));
+        mute.setButtonText("MUTE");
         monitors.removeFromRight(3);
         monitorButton.setBounds(monitors);
         monitorButton.setButtonText("MONITOR");
@@ -244,14 +279,33 @@ namespace skelly
         faderMeter.setBounds(r.removeFromRight(12).reduced(0, 4));
         r.removeFromRight(4);
         fader.setBounds(r);
-        fader.setColour(juce::Slider::trackColourId,
-                         (engine.getChannel(chIndex).getName().startsWithIgnoreCase("Line")
-                           ? palette::iceCyan : palette::emerald));
+        const auto tint = engine.getChannel(chIndex).getName().startsWithIgnoreCase("Line")
+            ? palette::iceCyan : palette::emerald;
+        fader.setColour(juce::Slider::trackColourId, tint);
+        gainKnob.setColour(juce::Slider::rotarySliderFillColourId, tint);
+        inputMeter.setTint(tint);
+        faderMeter.setTint(tint);
+        pan.setColour(juce::Slider::trackColourId, palette::iceCyan);
     }
 
     void ChannelStripComponent::refreshTelemetry()
     {
         auto& ch = engine.getChannel(chIndex);
+        const auto sync = [](juce::Slider& slider, float value)
+        {
+            if (!slider.isMouseButtonDown() && std::abs(slider.getValue() - value) > 0.006)
+                slider.setValue(value, juce::dontSendNotification);
+        };
+        sync(gainKnob, ch.getInputGainDb());
+        sync(fader, ch.getFaderDb());
+        const auto oldPan = pan.getValue();
+        sync(pan, ch.getPan());
+        if (oldPan != pan.getValue()) repaint(panHeader);
+        gainValueLabel.setText(juce::String(gainKnob.getValue(), 1) + " dB", juce::dontSendNotification);
+        const auto faderDb = fader.getValue();
+        faderValueLabel.setText(faderDb <= -59.5 ? "-inf dB" : juce::String(faderDb, 1) + " dB",
+                                juce::dontSendNotification);
+        monitorButton.setToggleState(ch.isMonitorEnabled(), juce::dontSendNotification);
         inputMeter.setLevelLinear(engine.isAudioRunning() ? ch.getInputPeakLinear() : 0.0f);
         faderMeter.setLevelLinear(engine.isAudioRunning() ? ch.getFaderPeakLinear() : 0.0f);
 
@@ -270,16 +324,20 @@ namespace skelly
         }
         else
         {
-            latencyLabel.setText("NO DELAY", juce::dontSendNotification);
+            latencyLabel.setText("0 MS INSERT DELAY", juce::dontSendNotification);
             latencyLabel.setColour(juce::Label::textColourId, palette::textMuted);
         }
 
         const int monCount = ch.getLoadedMonitorCount();
-        monFxBadge.setButtonText(monCount ? "HEADPHONE FX  /  " + juce::String(monCount)
-                                        : "HEADPHONE FX  +");
+        monFxBadge.setButtonText(monCount ? "CUE FX  /  " + juce::String(monCount)
+                                        : "CUE FX  +");
         monFxBadge.setColour(juce::TextButton::textColourOffId, monCount ? palette::iceCyan : palette::textSecondary);
         if (!scribbleStrip.isBeingEdited())
-            scribbleStrip.setText(ch.getName(), juce::dontSendNotification);
+        {
+            const auto name = ch.getName();
+            scribbleStrip.setText(name, juce::dontSendNotification);
+            if (lastStripName != name) { lastStripName = name; resized(); repaint(); }
+        }
         hpf.setToggleState(ch.isHpfEnabled(), juce::dontSendNotification);
         polarity.setToggleState(ch.isPhaseInverted(), juce::dontSendNotification);
         mute.setToggleState(ch.isMute(), juce::dontSendNotification);
@@ -313,7 +371,9 @@ namespace skelly
             menu.addSubMenu("Load VST3...", loadSub);
         }
 
-        menu.showMenuAsync(juce::PopupMenu::Options(), [this, slotIdx, isMonitorSlot, types](int res)
+        const auto options = isMonitorSlot ? juce::PopupMenu::Options().withTargetComponent(monFxBadge)
+            : juce::PopupMenu::Options().withTargetComponent(printSlotButtons[static_cast<size_t>(slotIdx)]);
+        menu.showMenuAsync(options, [this, slotIdx, isMonitorSlot, types](int res)
         {
             auto& chRef   = engine.getChannel(chIndex);
             auto& slotRef = isMonitorSlot ? chRef.getMonitorSlot(slotIdx) : chRef.getPrintSlot(slotIdx);
@@ -357,7 +417,7 @@ namespace skelly
                                                : ("Slot " + juce::String(i + 1) + ": + Add Monitor VST3...");
             menu.addItem(i + 1, label);
         }
-        menu.showMenuAsync(juce::PopupMenu::Options(), [this](int res)
+        menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(monFxBadge), [this](int res)
         {
             if (res >= 1 && res <= kMaxMonitorInserts)
                 showPluginMenuForSlot(res - 1, true);

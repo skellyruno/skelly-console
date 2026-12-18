@@ -34,14 +34,14 @@ namespace skelly
         juce::Label globalDelayLabel;
         juce::TextButton bypassButton { "BYPASS" };
 
-        juce::ComboBox routingBox;
+        juce::Label routingBox;
         LevelMeter outMeterL { true };
         LevelMeter outMeterR { true };
 
         juce::Slider levelKnob;
         juce::Label  levelValueLabel;
         juce::TextButton monoButton { "MONO" };
-        juce::TextButton dimButton  { "QUIET" };
+        juce::TextButton dimButton  { "DIM" };
         juce::TextButton muteButton { "MUTE" };
     };
 } // namespace skelly

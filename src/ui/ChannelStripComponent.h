@@ -35,7 +35,8 @@ namespace skelly
         juce::Rectangle<int> faderScale;
         unsigned visibleSlots = 0;
         void updatePrintRows();
-        juce::Rectangle<int> printHeader, gainCaption;
+        juce::Rectangle<int> printHeader, gainCaption, panHeader;
+        juce::String lastStripName;
 
         juce::TextButton monitorButton { "MONITOR" };
         juce::TextButton monFxBadge    { "0 FX" };

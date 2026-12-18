@@ -30,6 +30,7 @@ namespace skelly
             AddInputPanel();
             void paint(juce::Graphics&) override;
             void resized() override;
+            int remaining = 0;
             juce::TextButton mic { "+ ADD MIC" }, line { "+ ADD LINE" };
         };
 
@@ -37,6 +38,7 @@ namespace skelly
         TopBarComponent topBar;
         juce::Component rack;
         juce::Viewport rackViewport;
+        juce::TooltipWindow tooltips { this, 650 };
         juce::Label rackStatus;
         int lastActive = -1;
         std::array<std::unique_ptr<ChannelStripComponent>, kNumConsoleChannels> strips;

@@ -1,5 +1,9 @@
 # Changelog — Skelly Console
 
+## 1.5.0 · Dark hardware polish
+
+A deeper console finish and clearer separation between the printed path, the cue mix, and monitor output. The input engine, plug-in chains, session format, silent startup, and default Mic/Line pair are unchanged. See [the visual audit](UI_AUDIT_1_5.md) for the 20 before/after fixes and 20 separate refinements. Windows renders cover minimum, default, wide, 125% scale, restored control state, and explicit simulation (no hardware).
+
 ## v1.0.0 (Release)
 - **Pre-DAW VST3 Input Engine**: Up to 8 active channels (starts clean with 1 Mic + 1 Line, active-channel-only DSP), up to 8 VST3 print inserts + headphone-only monitor FX per channel, global `DRY REC`, `0 ms ONLY` plugin filter, and `>1.5 ms` latency warning.
 - **64-bit Virtual ASIO Driver (`SkellyASIO64.dll`)**: Zero-copy double-buffered shared memory IPC (`Local\SkellyConsole_SharedAudio_v1`), MMCSS `"Pro Audio"` thread priority, XRUN counter, and live `kAsioResetRequest` buffer-size sync for FL Studio 2026 and all Windows ASIO DAWs.

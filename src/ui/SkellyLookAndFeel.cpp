@@ -16,6 +16,10 @@ namespace skelly
         setColour(juce::PopupMenu::backgroundColourId, palette::bgPanel);
         setColour(juce::PopupMenu::highlightedBackgroundColourId, palette::emeraldDim);
         setColour(juce::PopupMenu::textColourId, palette::textPrimary);
+        setColour(juce::PopupMenu::highlightedTextColourId, palette::emerald.brighter(0.2f));
+        setColour(juce::TooltipWindow::backgroundColourId, palette::bgPanel);
+        setColour(juce::TooltipWindow::textColourId, palette::textPrimary);
+        setColour(juce::TooltipWindow::outlineColourId, palette::borderLight);
         setColour(juce::ScrollBar::thumbColourId, juce::Colour(0xff575a5d));
         setColour(juce::ScrollBar::trackColourId, palette::bgBay);
 
@@ -60,6 +64,8 @@ namespace skelly
                                                    static_cast<float>(width), static_cast<float>(height)).reduced(2.0f);
         const float radius = juce::jmin(bounds.getWidth(), bounds.getHeight()) * 0.5f;
         const auto centre = bounds.getCentre();
+        if (radius < 6.0f) return;
+        const auto tint = slider.findColour(juce::Slider::rotarySliderFillColourId);
         const float angle = rotaryStartAngle + sliderPos * (rotaryEndAngle - rotaryStartAngle);
         const bool isMaster = (width >= 68 || static_cast<bool>(slider.getProperties().getWithDefault("skellyMasterWheel", false)));
 
@@ -77,7 +83,7 @@ namespace skelly
             const float a = rotaryStartAngle + norm * (rotaryEndAngle - rotaryStartAngle) - juce::MathConstants<float>::halfPi;
             const float r0 = radius - 1.5f;
             const float r1 = radius - (i == numTicks / 2 ? 4.5f : 3.2f);
-            g.setColour(norm <= sliderPos + 0.01f ? palette::emerald.withAlpha(0.75f) : palette::textMuted.withAlpha(0.55f));
+            g.setColour(palette::textSecondary.withAlpha(i % 2 == 0 ? 0.55f : 0.29f));
             g.drawLine(centre.x + std::cos(a) * r0, centre.y + std::sin(a) * r0,
                        centre.x + std::cos(a) * r1, centre.y + std::sin(a) * r1, 1.0f);
         }
@@ -89,15 +95,19 @@ namespace skelly
         g.setColour(palette::borderDark.brighter(0.15f));
         g.strokePath(bgArc, juce::PathStrokeType(2.2f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 
-        if (sliderPos > 0.005f)
+        // A bipolar trim is marked from unity, not from the far-left stop.
+        const float reference = static_cast<bool>(slider.getProperties().getWithDefault("skellyBipolar", false))
+            ? rotaryStartAngle + static_cast<float>(slider.valueToProportionOfLength(0.0))
+                                 * (rotaryEndAngle - rotaryStartAngle) : rotaryStartAngle;
+        if (std::abs(angle - reference) > 0.02f)
         {
             juce::Path valArc;
             valArc.addCentredArc(centre.x, centre.y, radius - 3.5f, radius - 3.5f, 0.0f,
-                                 rotaryStartAngle, angle, true);
-            g.setColour(palette::emerald.withAlpha(0.24f));
+                                 juce::jmin(reference, angle), juce::jmax(reference, angle), true);
+            g.setColour(tint.withAlpha(0.14f));
             g.strokePath(valArc, juce::PathStrokeType(5.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-            g.setColour(palette::emerald);
-            g.strokePath(valArc, juce::PathStrokeType(2.4f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            g.setColour(tint.withAlpha(0.89f));
+            g.strokePath(valArc, juce::PathStrokeType(1.7f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
         }
 
         // 4. Hybrid Blender Cycles Filmstrip (if rendered in assets/hardware/)
@@ -172,7 +182,7 @@ namespace skelly
             g.fillRoundedRectangle(thumb, 3.0f);
             g.setColour(juce::Colour(0xff06080a));
             g.drawRoundedRectangle(thumb, 3.0f, 1.0f);
-            g.setColour(palette::emerald);
+            g.setColour(slider.findColour(juce::Slider::trackColourId));
             g.fillRect(thumb.getCentreX() - 0.85f, thumb.getY() + 2.5f, 1.7f, thumb.getHeight() - 5.0f);
             return;
         }
@@ -192,10 +202,10 @@ namespace skelly
         const float zeroY = slider.getPositionOfValue(0.0);
         const auto accent = slider.findColour(juce::Slider::trackColourId);
         g.setColour(accent.withAlpha(0.53f));
-        g.drawHorizontalLine(static_cast<int>(zeroY), static_cast<float>(x) + 2.0f, static_cast<float>(x + width) - 2.0f);
+        g.drawHorizontalLine(juce::roundToInt(zeroY), cx - 19.0f, cx + 19.0f);
 
         const float capW = juce::jmin(28.0f, static_cast<float>(width) - 2.0f);
-        const float capH = juce::jlimit(18.0f, 33.0f, static_cast<float>(height) * 0.45f);
+        const float capH = juce::jlimit(12.0f, 28.0f, static_cast<float>(height) * 0.34f);
         juce::Rectangle<float> cap(cx - capW * 0.5f, sliderPos - capH * 0.5f, capW, capH);
 
         // Hybrid Blender Cycles fader cap PNG (if rendered)
@@ -208,7 +218,7 @@ namespace skelly
 
         // Sleek matte-obsidian sculpted studio fader cap + soft directional cast shadow
         g.setColour(juce::Colours::black.withAlpha(0.80f));
-        g.fillRoundedRectangle(cap.translated(0.0f, 6.0f), 4.0f);
+        g.fillRoundedRectangle(cap.translated(0.0f, 3.0f), 4.0f);
 
         juce::ColourGradient capGrad(juce::Colour(0xff414448), cap.getX(), cap.getY(),
                                      juce::Colour(0xff282b30), cap.getX(), cap.getBottom(), false);
@@ -251,7 +261,7 @@ namespace skelly
             palette::bgBay.interpolatedWith(state, 0.30f), body.getX(), body.getBottom(), false));
         g.fillRoundedRectangle(body, 3.5f);
         const bool focus = button.hasKeyboardFocus(false);
-        g.setColour(focus ? palette::textSecondary : palette::borderLight.withAlpha(button.isEnabled() ? 0.9f : 0.48f));
+        g.setColour(focus ? palette::iceCyan : palette::borderLight.withAlpha(button.isEnabled() ? 0.9f : 0.48f));
         g.drawRoundedRectangle(body, 3.5f, 0.8f);
         g.setColour(juce::Colours::white.withAlpha(isDown ? 0.065f : 0.12f));
         g.drawHorizontalLine(juce::roundToInt(body.getY()) + 1, body.getX() + 3.0f, body.getRight() - 3.0f);
@@ -259,9 +269,10 @@ namespace skelly
         {
             auto lamp = body.withSizeKeepingCentre(juce::jmin(26.0f, body.getWidth() * 0.55f), 1.6f)
                             .withY(body.getBottom() - 3.1f);
-            g.setColour(palette::emerald.withAlpha(0.18f));
+            const auto lampTint = button.findColour(juce::TextButton::textColourOnId);
+            g.setColour(lampTint.withAlpha(0.18f));
             g.fillRoundedRectangle(lamp.expanded(1.8f, 1.1f), 1.2f);
-            g.setColour(palette::emerald.withAlpha(0.82f));
+            g.setColour(lampTint.withAlpha(0.92f));
             g.fillRoundedRectangle(lamp, 0.8f);
         }
     }
@@ -299,7 +310,11 @@ namespace skelly
         g.setGradientFill(sg);
         g.fillEllipse(cx - r, cy - r, d, d);
         g.setColour(juce::Colour(0xff06080a));
-        g.fillEllipse(cx - r * 0.42f, cy - r * 0.42f, d * 0.42f, d * 0.42f);
+        juce::Path socket;
+        socket.addPolygon({ cx, cy }, 6, r * 0.53f, juce::MathConstants<float>::pi / 6.0f);
+        g.fillPath(socket);
+        g.setColour(juce::Colours::white.withAlpha(0.14f));
+        g.strokePath(socket, juce::PathStrokeType(0.5f));
     }
 
     void SkellyLookAndFeel::drawBrushedChassis(juce::Graphics& g, juce::Rectangle<int> bounds) const

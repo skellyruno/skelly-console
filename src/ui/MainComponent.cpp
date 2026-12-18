@@ -19,10 +19,19 @@ namespace skelly
     {
         auto box = getLocalBounds().toFloat().reduced(0.5f);
         SkellyLookAndFeel::drawRackPanel(g, box, true);
+        if (auto* lf = dynamic_cast<SkellyLookAndFeel*>(&getLookAndFeel()))
+        {
+            lf->drawHexScrew(g, box.getX() + 10.0f, box.getY() + 10.0f, 5.5f);
+            lf->drawHexScrew(g, box.getRight() - 10.0f, box.getBottom() - 10.0f, 5.5f);
+        }
+        g.setColour(palette::borderLight.withAlpha(0.68f));
+        g.drawRoundedRectangle(box.reduced(7.0f), 3.0f, 0.75f);
         const auto cy = getHeight() / 2 - 32;
         const auto cx = getWidth() / 2;
         g.setColour(palette::bgPanel);
         g.fillEllipse(static_cast<float>(cx - 15), static_cast<float>(cy - 30), 30.0f, 30.0f);
+        g.setColour(palette::borderLight);
+        g.drawEllipse(static_cast<float>(cx - 15), static_cast<float>(cy - 30), 30.0f, 30.0f, 1.0f);
         g.setColour(palette::iceCyan);
         g.setFont(juce::FontOptions(18.0f));
         g.drawText("+", cx - 15, cy - 30, 30, 28, juce::Justification::centred);
@@ -31,14 +40,15 @@ namespace skelly
         g.drawText("ADD INPUT", 6, cy + 9, getWidth() - 12, 17, juce::Justification::centred);
         g.setColour(palette::textMuted);
         g.setFont(juce::FontOptions(10.0f));
-        g.drawText("NEXT INPUT STRIP", 6, cy + 30, getWidth() - 12, 15, juce::Justification::centred);
+        g.drawText(juce::String(remaining) + (remaining == 1 ? " SLOT FREE" : " SLOTS FREE"),
+                   8, cy + 29, getWidth() - 16, 15, juce::Justification::centred);
     }
 
     void MainComponent::AddInputPanel::resized()
     {
         const int y = getHeight() / 2 + 24;
-        mic.setBounds(12, y, getWidth() - 24, 21);
-        line.setBounds(12, y + 26, getWidth() - 24, 21);
+        mic.setBounds(15, y, getWidth() - 30, 24);
+        line.setBounds(15, y + 29, getWidth() - 30, 24);
     }
 
     MainComponent::MainComponent(AudioEngine& engineRef)
@@ -47,7 +57,7 @@ namespace skelly
         addAndMakeVisible(topBar);
         rackViewport.setViewedComponent(&rack, false);
         rackViewport.setScrollBarsShown(false, true);
-        rackViewport.setScrollBarThickness(6);
+        rackViewport.setScrollBarThickness(9);
         addAndMakeVisible(rackViewport);
         rackStatus.setFont(juce::FontOptions(10.0f, juce::Font::bold));
         rackStatus.setColour(juce::Label::textColourId, palette::textSecondary);
@@ -111,6 +121,9 @@ namespace skelly
             g.drawImageAt(cachedChassisBg, 0, 0);
         else
             g.fillAll(palette::bgChassis);
+        const auto seam = rackViewport.getBounds().getRight() + 4;
+        g.setColour(palette::borderDark);
+        g.drawVerticalLine(seam, 57.0f, static_cast<float>(getHeight() - 8));
     }
 
     void MainComponent::resized()
@@ -152,13 +165,20 @@ namespace skelly
             auto& strip = *strips[static_cast<size_t>(i)];
             strip.setVisible(i < active);
             if (i < active)
+            {
                 strip.setBounds(juce::Rectangle<int>(i * stripW, 0, stripW, height).reduced(3, 2));
+                strip.refreshTelemetry();
+            }
         }
         addPanel.setVisible(active < kNumConsoleChannels);
         if (addPanel.isVisible())
+        {
+            addPanel.remaining = kNumConsoleChannels - active;
             addPanel.setBounds(juce::Rectangle<int>(active * stripW, 0, stripW, height).reduced(3, 2));
+            addPanel.repaint();
+        }
         rackStatus.setText("INPUTS   /   " + juce::String(active) + " OF "
-                           + juce::String(kNumConsoleChannels) + (scroll ? "   /   SCROLL" : ""),
+                           + juce::String(kNumConsoleChannels) + (scroll ? "   /   SCROLL FOR MORE" : ""),
                            juce::dontSendNotification);
     }
 

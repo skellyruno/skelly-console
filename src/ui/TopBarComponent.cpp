@@ -16,6 +16,7 @@ namespace skelly
         timing = rate;
         mode = status;
         setTitle("Audio interface: " + device);
+        setTooltip(device + " | " + timing.replaceCharacter('\n', ' ') + " | Click for audio setup");
         repaint();
     }
 
@@ -46,9 +47,10 @@ namespace skelly
         g.setColour(palette::borderDark);
         g.drawVerticalLine(right.getX(), well.getY() + 6.0f, well.getBottom() - 6.0f);
         g.setColour(mode == 0 ? palette::textMuted : led);
-        g.setFont(juce::FontOptions(8.5f, juce::Font::bold));
+        g.setFont(juce::FontOptions(10.0f, juce::Font::bold));
         g.drawFittedText(timing, right.reduced(3, 2), juce::Justification::centred, 2);
-        g.setColour(palette::textMuted);
+        g.setColour(palette::textSecondary);
+        g.setFont(juce::FontOptions(9.0f, juce::Font::bold));
         g.drawText("INTERFACE", row.removeFromTop(13).withTrimmedTop(2), juce::Justification::centredLeft);
         g.setColour(palette::textPrimary);
         g.setFont(juce::FontOptions(11.5f, juce::Font::bold));
@@ -68,10 +70,12 @@ namespace skelly
         addAndMakeVisible(fileButton);
 
         undoButton.setTooltip("Undo");
+        undoButton.setTitle("Undo");
         undoButton.onClick = [this]() { engine.undo(); };
         addAndMakeVisible(undoButton);
 
         redoButton.setTooltip("Redo");
+        redoButton.setTitle("Redo");
         redoButton.onClick = [this]() { engine.redo(); };
         addAndMakeVisible(redoButton);
 
@@ -79,10 +83,13 @@ namespace skelly
         devicePill.setTooltip("Audio is off on launch. Choose hardware, simulation or stop.");
         addAndMakeVisible(devicePill);
 
-        dspLabel.setText("DSP 0%", juce::dontSendNotification);
+        dspLabel.setText("DSP OFF", juce::dontSendNotification);
         dspLabel.setJustificationType(juce::Justification::centredRight);
         dspLabel.setFont(juce::FontOptions(11.5f, juce::Font::bold));
         dspLabel.setColour(juce::Label::textColourId, palette::emerald);
+        dspLabel.setColour(juce::Label::backgroundColourId, palette::bgBay);
+        dspLabel.setJustificationType(juce::Justification::centred);
+        dspLabel.setTooltip("Audio callback load. Shows OFF when no audio is running.");
         addAndMakeVisible(dspLabel);
 
         scanButton.onClick = [this]()
@@ -99,9 +106,11 @@ namespace skelly
                 }
             });
         };
+        scanButton.setTooltip("Scan installed VST3 effects");
         addAndMakeVisible(scanButton);
 
         audioButton.onClick = [this]() { showAudioMenu(); };
+        audioButton.setTooltip("Select hardware, simulation or stop");
         addAndMakeVisible(audioButton);
     }
 
@@ -117,13 +126,17 @@ namespace skelly
         g.drawHorizontalLine(getHeight() - 1, 0.0f, r.getRight());
         g.setColour(palette::borderDark);
         g.drawVerticalLine(113, 9.0f, r.getBottom() - 9.0f);
-        g.drawImage(SkellyLookAndFeel::getEmblem(), juce::Rectangle<float>(10, 9, 33, 33));
+        g.setColour(palette::bgBay);
+        g.fillRoundedRectangle(10.0f, 8.0f, 34.0f, 34.0f, 5.0f);
+        g.setColour(palette::borderLight);
+        g.drawRoundedRectangle(10.5f, 8.5f, 33.0f, 33.0f, 5.0f, 0.75f);
+        g.drawImage(SkellyLookAndFeel::getEmblem(), juce::Rectangle<float>(13, 11, 28, 28));
         g.setColour(palette::textPrimary);
         g.setFont(juce::FontOptions(15.0f, juce::Font::bold));
         g.drawText("SKELLY", 47, 8, 66, 20, juce::Justification::centredLeft);
-        g.setColour(palette::emerald.withAlpha(0.88f));
+        g.setColour(palette::textSecondary);
         g.setFont(juce::FontOptions(8.5f, juce::Font::bold));
-        g.drawText("C O N S O L E", 48, 27, 63, 11, juce::Justification::centredLeft);
+        g.drawText("CONSOLE", 48, 27, 63, 11, juce::Justification::centredLeft);
     }
 
     void TopBarComponent::resized()
@@ -142,7 +155,7 @@ namespace skelly
         r.removeFromRight(5);
         scanButton.setBounds(r.removeFromRight(70).withSizeKeepingCentre(70, 24));
         r.removeFromRight(7);
-        dspLabel.setBounds(r.removeFromRight(59));
+        dspLabel.setBounds(r.removeFromRight(62).withSizeKeepingCentre(62, 21));
         r.removeFromRight(10);
         devicePill.setBounds(r.withSizeKeepingCentre(juce::jmin(318, r.getWidth()), juce::jmin(36, r.getHeight())));
         refreshTelemetry();
@@ -150,7 +163,7 @@ namespace skelly
 
     void TopBarComponent::refreshTelemetry()
     {
-        juce::String device = "No device open", timing = "OFF";
+        juce::String device = "No audio device", timing = "OFF";
         int mode = 0;
         if (engine.isAudioRunning())
         {
@@ -173,7 +186,8 @@ namespace skelly
         audioButton.setColour(juce::TextButton::textColourOffId,
                               engine.isAudioRunning() ? palette::emerald : palette::textPrimary);
         const int dsp = engine.isAudioRunning() ? juce::roundToInt(engine.getDspLoadPercent()) : 0;
-        dspLabel.setText("DSP " + juce::String(dsp) + "%", juce::dontSendNotification);
+        dspLabel.setText(engine.isAudioRunning() ? "DSP " + juce::String(dsp) + "%" : "DSP OFF",
+                         juce::dontSendNotification);
         dspLabel.setColour(juce::Label::textColourId,
                            !engine.isAudioRunning() ? palette::textMuted :
                            (dsp > 75 ? palette::crimson : (dsp > 45 ? palette::amber : palette::emerald)));
@@ -189,7 +203,7 @@ namespace skelly
         m.addItem(4, "Scan VST3 Plugins");
         m.addItem(5, "Check for Updates");
 
-        m.showMenuAsync(juce::PopupMenu::Options(), [this](int res)
+        m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(fileButton), [this](int res)
         {
             if (res == 1)
             {

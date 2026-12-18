@@ -120,18 +120,54 @@ private:
         skelly::MainComponent mixer(inactiveEngine);
         mixer.setLookAndFeel(&theme);
         juce::PNGImageFormat png;
-        auto capture = [&](const char* name, int inputs, int width, int height)
+        auto capture = [&](const char* name, int inputs, int width, int height, float scale = 1.0f)
         {
             inactiveEngine.setActiveChannelCount(inputs);
             mixer.setSize(width, height);
             mixer.resized(); // Refresh even when the fixture uses the default window size.
             auto stream = output.getChildFile(name).createOutputStream();
-            const auto image = mixer.createComponentSnapshot(mixer.getLocalBounds());
-            return stream != nullptr && image.isValid() && png.writeImageToStream(image, *stream);
+            const auto image = mixer.createComponentSnapshot(mixer.getLocalBounds(), true, scale);
+            return stream != nullptr && image.isValid() && image.getWidth() == juce::roundToInt(width * scale)
+                && image.getHeight() == juce::roundToInt(height * scale) && png.writeImageToStream(image, *stream);
         };
         bool passed = capture("console-wide.png", 4, 1100, 620)
                    && capture("console-compact-eight.png", 8, 680, 410)
-                   && capture("console-studio-default.png", 2, 700, 565);
+                   && capture("console-minimum.png", 8, 640, 380)
+                   && capture("console-studio-default.png", 2, 700, 565)
+                   && capture("console-studio-125.png", 2, 700, 565, 1.25f);
+        inactiveEngine.getChannel(0).setInputGainDb(5.5f);
+        inactiveEngine.getChannel(0).setFaderDb(-8.0f);
+        inactiveEngine.getChannel(0).setMonitorEnabled(false);
+        inactiveEngine.getChannel(1).setPan(0.36f);
+        inactiveEngine.setOutputLevelDb(-6.0f);
+        inactiveEngine.setMute(true);
+        passed = passed && capture("console-restored-controls.png", 2, 700, 565);
+        const auto find = [](auto&& self, const juce::Component& root, const char* id) -> const juce::Component*
+        {
+            if (root.getComponentID() == id) return &root;
+            for (auto* child : root.getChildren())
+                if (const auto* found = self(self, *child, id)) return found;
+            return nullptr;
+        };
+        const auto labelIs = [&](const char* id, const char* expected)
+        {
+            const auto* label = dynamic_cast<const juce::Label*>(find(find, mixer, id));
+            return label != nullptr && label->getText() == expected;
+        };
+        const auto buttonIs = [&](const char* id, bool expected)
+        {
+            const auto* button = dynamic_cast<const juce::Button*>(find(find, mixer, id));
+            return button != nullptr && button->getToggleState() == expected;
+        };
+        passed = passed && labelIs("input-gain-0", "5.5 dB") && labelIs("cue-fader-0", "-8.0 dB")
+                        && labelIs("monitor-level", "-6.0 dB") && buttonIs("cue-monitor-0", false)
+                        && buttonIs("monitor-mute", true);
+        inactiveEngine.getChannel(0).setInputGainDb(0.0f);
+        inactiveEngine.getChannel(0).setFaderDb(0.0f);
+        inactiveEngine.getChannel(0).setMonitorEnabled(true);
+        inactiveEngine.getChannel(1).setPan(0.0f);
+        inactiveEngine.setOutputLevelDb(0.0f);
+        inactiveEngine.setMute(false);
         inactiveEngine.setSimulatedMode(true);
         passed = passed && inactiveEngine.isAudioRunning() && inactiveEngine.isSimulatedMode()
                         && inactiveEngine.getDeviceManager().getCurrentAudioDevice() == nullptr

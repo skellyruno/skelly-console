@@ -23,8 +23,8 @@ namespace skelly
         AudioEngine& engine;
 
         juce::TextButton fileButton   { "SESSION" };
-        juce::TextButton undoButton   { "<" };
-        juce::TextButton redoButton   { ">" };
+        juce::TextButton undoButton   { u8"\u21b6" };
+        juce::TextButton redoButton   { u8"\u21b7" };
         class InterfaceDisplay final : public juce::Button
         {
         public:

@@ -13,6 +13,11 @@ namespace skelly
             setOpaque(true);
         }
 
+        void setTint(juce::Colour value)
+        {
+            if (value != tint) { tint = value; repaint(); }
+        }
+
         void setLevelLinear(float peakLinear) noexcept
         {
             // Fast attack, smooth hardware-style decay
@@ -21,9 +26,10 @@ namespace skelly
             else
                 smoothed = smoothed * 0.84f + peakLinear * 0.16f;
 
-            if (std::abs(smoothed - lastDrawn) > 0.004f)
+            const int newSegments = segmentsFor(smoothed);
+            if (newSegments != lastDrawn)
             {
-                lastDrawn = smoothed;
+                lastDrawn = newSegments;
                 repaint();
             }
         }
@@ -33,21 +39,18 @@ namespace skelly
             const auto r = getLocalBounds().toFloat();
             g.fillAll(palette::bgBay);
 
-            const float db = juce::Decibels::gainToDecibels(smoothed, -60.0f);
-            const float norm = juce::jlimit(0.0f, 1.0f, (db + 60.0f) / 60.0f);
-
-            const int numSegs = isVertical ? 28 : 18;
-            const int litSegs = static_cast<int>(norm * static_cast<float>(numSegs) + 0.5f);
+            const int numSegs = segmentCount();
+            const int litSegs = segmentsFor(smoothed);
 
             for (int i = 0; i < numSegs; ++i)
             {
-                const float frac = static_cast<float>(i) / static_cast<float>(numSegs);
-                juce::Colour col = palette::emerald;
-                if (frac > 0.90f)      col = palette::crimson;
-                else if (frac > 0.78f) col = palette::amber;
+                const float ceilingDb = -60.0f + 60.0f * static_cast<float>(i + 1) / static_cast<float>(numSegs);
+                juce::Colour col = tint;
+                if (ceilingDb >= 0.0f)       col = palette::crimson;
+                else if (ceilingDb >= -9.0f) col = palette::amber;
 
                 const bool lit = (i < litSegs);
-                g.setColour(lit ? col : palette::borderLight.withAlpha(0.46f));
+                g.setColour(lit ? col : palette::borderLight.withAlpha(0.56f));
 
                 if (isVertical)
                 {
@@ -67,6 +70,16 @@ namespace skelly
     private:
         bool isVertical = true;
         float smoothed  = 0.0f;
-        float lastDrawn = -1.0f;
+        juce::Colour tint = palette::emerald;
+        int lastDrawn = -1;
+        int segmentCount() const noexcept { return isVertical ? 28 : 18; }
+        int segmentsFor(float value) const noexcept
+        {
+            const auto db = juce::Decibels::gainToDecibels(value, -60.0f);
+            const auto fraction = juce::jlimit(0.0f, 1.0f, (db + 60.0f) / 60.0f);
+            const int count = segmentCount();
+            // Reserve the final red segment for actual full scale.
+            return value >= 1.0f ? count : juce::jmin(count - 1, juce::roundToInt(fraction * count));
+        }
     };
 } // namespace skelly
