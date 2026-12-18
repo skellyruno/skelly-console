@@ -157,6 +157,7 @@ namespace skelly
         g.setColour(palette::borderDark);
         g.drawVerticalLine(113, 9.0f, r.getBottom() - 9.0f);
         SkellyLookAndFeel::drawGlass(g, { 10.0f, 8.0f, 34.0f, 34.0f });
+        g.setOpacity(1.0f);
         g.drawImage(SkellyLookAndFeel::getEmblem(), juce::Rectangle<float>(13, 11, 28, 28));
         g.setColour(palette::textPrimary);
         g.setFont(palette::print(17.0f, juce::Font::bold));
