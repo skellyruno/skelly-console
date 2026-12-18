@@ -10,6 +10,7 @@ namespace skelly
     public:
         std::function<void()> onLeftClick;
         std::function<void()> onRightClick;
+        juce::String emptyCaption { "+ ADD VST3" };
 
         explicit PluginSlotComponent(bool isMonitorSlot = false)
             : monitorStyle(isMonitorSlot) { setWantsKeyboardFocus(true); }
@@ -53,13 +54,14 @@ namespace skelly
             g.setColour(isLoaded ? (isBypassed ? palette::borderLight : accent.withAlpha(0.55f))
                                  : palette::borderDark);
             if (hasKeyboardFocus(false)) g.setColour(accent);
-            g.drawRoundedRectangle(r, 2.5f, 1.0f);
+            g.drawRoundedRectangle(r, 3.0f, 1.0f);
 
             if (!isLoaded)
             {
                 g.setColour(palette::textMuted);
-                g.setFont(juce::FontOptions(13.0f));
-                g.drawText("+", getLocalBounds(), juce::Justification::centred);
+                g.setFont(juce::FontOptions(10.0f, juce::Font::bold));
+                g.drawFittedText(emptyCaption, getLocalBounds().reduced(4, 0),
+                                 juce::Justification::centred, 1);
                 return;
             }
 

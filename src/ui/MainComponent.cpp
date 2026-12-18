@@ -3,37 +3,80 @@
 
 namespace skelly
 {
+    MainComponent::AddInputPanel::AddInputPanel()
+    {
+        mic.setTooltip("Show the next input strip and name it Mic; this does not change the interface mode");
+        line.setTooltip("Show the next input strip and name it Line; this does not change the interface mode");
+        mic.setColour(juce::TextButton::textColourOffId, palette::emerald);
+        mic.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff12291d));
+        line.setColour(juce::TextButton::textColourOffId, palette::iceCyan);
+        line.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff132731));
+        addAndMakeVisible(mic);
+        addAndMakeVisible(line);
+    }
+
+    void MainComponent::AddInputPanel::paint(juce::Graphics& g)
+    {
+        auto box = getLocalBounds().toFloat().reduced(0.5f);
+        g.setGradientFill(juce::ColourGradient(juce::Colour(0xff131d25), box.getX(), box.getY(),
+                                             palette::bgBay, box.getRight(), box.getBottom(), false));
+        g.fillRoundedRectangle(box, 8.0f);
+        g.setColour(palette::borderLight);
+        g.drawRoundedRectangle(box, 8.0f, 1.0f);
+        const auto cy = getHeight() / 2 - 32;
+        const auto cx = getWidth() / 2;
+        g.setColour(palette::bgPanel);
+        g.fillEllipse(static_cast<float>(cx - 15), static_cast<float>(cy - 30), 30.0f, 30.0f);
+        g.setColour(palette::iceCyan);
+        g.setFont(juce::FontOptions(18.0f));
+        g.drawText("+", cx - 15, cy - 30, 30, 28, juce::Justification::centred);
+        g.setColour(palette::textPrimary);
+        g.setFont(juce::FontOptions(12.0f, juce::Font::bold));
+        g.drawText("ADD INPUT", 6, cy + 9, getWidth() - 12, 17, juce::Justification::centred);
+        g.setColour(palette::textMuted);
+        g.setFont(juce::FontOptions(10.0f));
+        g.drawText("NEXT INPUT STRIP", 6, cy + 30, getWidth() - 12, 15, juce::Justification::centred);
+    }
+
+    void MainComponent::AddInputPanel::resized()
+    {
+        const int y = getHeight() / 2 + 24;
+        mic.setBounds(12, y, getWidth() - 24, 21);
+        line.setBounds(12, y + 26, getWidth() - 24, 21);
+    }
+
     MainComponent::MainComponent(AudioEngine& engineRef)
         : engine(engineRef), topBar(engineRef), masterSection(engineRef)
     {
         addAndMakeVisible(topBar);
         rackViewport.setViewedComponent(&rack, false);
         rackViewport.setScrollBarsShown(false, true);
+        rackViewport.setScrollBarThickness(6);
         addAndMakeVisible(rackViewport);
-        rackStatus.setFont(juce::FontOptions(11.0f, juce::Font::bold));
-        rackStatus.setColour(juce::Label::textColourId, palette::emerald);
+        rackStatus.setFont(juce::FontOptions(10.0f, juce::Font::bold));
+        rackStatus.setColour(juce::Label::textColourId, palette::textSecondary);
         addAndMakeVisible(rackStatus);
-        addChannelButton.setTooltip("Show the next physical input channel");
         for (int i = 0; i < kNumConsoleChannels; ++i)
         {
             strips[static_cast<size_t>(i)] = std::make_unique<ChannelStripComponent>(engineRef, i);
             rack.addChildComponent(*strips[static_cast<size_t>(i)]);
         }
-        addChannelButton.onClick = [this]()
-        {
-            const int cur = engine.getActiveChannelCount();
-            if (cur < kNumConsoleChannels)
-            {
-                engine.setActiveChannelCount(cur + 1);
-                layoutRack();
-                rackViewport.setViewPosition(rack.getWidth(), 0);
-            }
-        };
-        addAndMakeVisible(addChannelButton);
+        rack.addChildComponent(addPanel);
+        addPanel.mic.onClick = [this]() { addInput(false); };
+        addPanel.line.onClick = [this]() { addInput(true); };
         addAndMakeVisible(masterSection);
+        setSize(700, 565);
+        startTimerHz(30);
+    }
 
-        setSize(680, 410);
-        startTimerHz(30); // UI telemetry is independent of the audio thread.
+    void MainComponent::addInput(bool line)
+    {
+        const int next = engine.getActiveChannelCount();
+        if (next >= kNumConsoleChannels) return;
+        engine.getChannel(next).setName(juce::String(line ? "Line " : "Mic ") + juce::String(next + 1));
+        engine.setActiveChannelCount(next + 1);
+        layoutRack();
+        rackViewport.setViewPosition(rack.getWidth(), 0);
     }
 
     void MainComponent::rebuildChassisCache()
@@ -45,10 +88,10 @@ namespace skelly
 
         cachedChassisBg = juce::Image(juce::Image::RGB, w, h, true);
         juce::Graphics cg(cachedChassisBg);
-        cg.setGradientFill(juce::ColourGradient(juce::Colour(0xff182117), 0.0f, 40.0f,
+        cg.setGradientFill(juce::ColourGradient(juce::Colour(0xff172029), 0.0f, 40.0f,
             palette::bgChassis, static_cast<float>(w) * 0.6f, static_cast<float>(h), false));
         cg.fillAll();
-        cg.setColour(palette::emerald.withAlpha(0.035f));
+        cg.setColour(palette::iceCyan.withAlpha(0.028f));
         for (int x = 16; x < w; x += 20)
             for (int y = 72; y < h; y += 20)
                 cg.fillRect(x, y, 1, 1);
@@ -71,11 +114,10 @@ namespace skelly
         topBar.setBounds(r.removeFromTop(compact ? 54 : 48));
 
         r = r.reduced(compact ? 8 : 14, compact ? 5 : 10);
-        masterSection.setBounds(r.removeFromRight(compact ? 177 : 238));
+        masterSection.setBounds(r.removeFromRight(compact ? 190 : 242));
         r.removeFromRight(8);
 
-        auto rackBar = r.removeFromTop(compact ? 25 : 32);
-        addChannelButton.setBounds(rackBar.removeFromRight(96).reduced(0, 2));
+        auto rackBar = r.removeFromTop(compact ? 19 : 25);
         rackStatus.setBounds(rackBar.reduced(4, 0));
         rackViewport.setBounds(r.withTrimmedTop(4));
         layoutRack();
@@ -84,16 +126,17 @@ namespace skelly
     void MainComponent::layoutRack()
     {
         const bool compact = getWidth() < 900 || getHeight() < 490;
-        const int minStripWidth = compact ? 104 : 156;
-        const int maxStripWidth = compact ? 128 : 186;
+        const int minStripWidth = compact ? 124 : 150;
+        const int maxStripWidth = compact ? 179 : 213;
         const int active = juce::jlimit(1, kNumConsoleChannels, engine.getActiveChannelCount());
         lastActive = active;
         const int width = rackViewport.getWidth();
-        const int stripW = juce::jlimit(minStripWidth, maxStripWidth, width / active);
-        const bool scroll = stripW * active > width;
+        const int columns = active + (active < kNumConsoleChannels ? 1 : 0);
+        const int stripW = juce::jlimit(minStripWidth, maxStripWidth, width / columns);
+        const bool scroll = stripW * columns > width;
         const int height = juce::jmax(0, rackViewport.getHeight()
                              - (scroll ? rackViewport.getScrollBarThickness() : 0));
-        rack.setSize(stripW * active, height);
+        rack.setSize(stripW * columns, height);
         for (int i = 0; i < kNumConsoleChannels; ++i)
         {
             auto& strip = *strips[static_cast<size_t>(i)];
@@ -101,7 +144,9 @@ namespace skelly
             if (i < active)
                 strip.setBounds(juce::Rectangle<int>(i * stripW, 0, stripW, height).reduced(3, 2));
         }
-        addChannelButton.setEnabled(active < kNumConsoleChannels);
+        addPanel.setVisible(active < kNumConsoleChannels);
+        if (addPanel.isVisible())
+            addPanel.setBounds(juce::Rectangle<int>(active * stripW, 0, stripW, height).reduced(3, 2));
         rackStatus.setText("INPUTS   /   " + juce::String(active) + " OF "
                            + juce::String(kNumConsoleChannels) + (scroll ? "   /   SCROLL" : ""),
                            juce::dontSendNotification);

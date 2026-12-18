@@ -22,7 +22,7 @@ namespace skelly
 
         AudioEngine& engine;
 
-        juce::TextButton fileButton   { "FILE" };
+        juce::TextButton fileButton   { "SESSION" };
         juce::TextButton undoButton   { "<" };
         juce::TextButton redoButton   { ">" };
         juce::TextButton devicePill   { "INPUT OFF  /  NO DEVICE OPEN" };

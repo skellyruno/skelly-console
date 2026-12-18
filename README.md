@@ -78,3 +78,7 @@ The app preview uses the existing JUCE mixer and simulated interface. The input 
 ### Compact, silent startup (1.1)
 
 The initial window is 680 × 410 and remains resizable. It uses the Skelly pixel emblem and its sampled green. All eight print slots are kept in a 2-column grid when compact. Audio stays off at startup and after session restoration. Choose **Audio → Enable hardware input** to open a real input device, **Start simulated input** for the test tone, or **Stop audio** to close both. The preview is built without the separate ASIO bridge or the optional Steinberg SDK.
+
+### Studio layout (1.2)
+
+The 700 × 565 launch view gives two input channels, an Add Mic / Add Line bay, and the pinned monitor output distinct positions. Smaller windows still work. Insert lists show loaded effects and one add slot, with per-channel gain, 80 Hz HPF, polarity, monitor pan, mute and headphone FX. Monitor calibration FX and a stereo sample-peak meter are separate from the print path. Add Mic / Line names the next strip; it does not change hardware mode or phantom power. Audio remains off at launch.

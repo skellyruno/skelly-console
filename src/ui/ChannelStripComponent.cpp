@@ -6,6 +6,7 @@ namespace skelly
         : engine(engineRef), chIndex(channelIndex)
     {
         auto& ch = engine.getChannel(chIndex);
+        monFxBadge.setButtonText("HEADPHONE FX  +");
 
         gainKnob.setSliderStyle(juce::Slider::RotaryVerticalDrag);
         gainKnob.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
@@ -28,6 +29,28 @@ namespace skelly
         addAndMakeVisible(gainValueLabel);
 
         addAndMakeVisible(inputMeter);
+
+        hpf.setClickingTogglesState(true);
+        hpf.setTooltip("80 Hz high-pass filter on the printed input");
+        hpf.onClick = [this]() { engine.getChannel(chIndex).setHpfEnabled(hpf.getToggleState()); };
+        addAndMakeVisible(hpf);
+        polarity.setClickingTogglesState(true);
+        polarity.setTooltip("Invert input polarity");
+        polarity.onClick = [this]() { engine.getChannel(chIndex).setPhaseInverted(polarity.getToggleState()); };
+        addAndMakeVisible(polarity);
+        mute.setClickingTogglesState(true);
+        mute.setTitle("Mute this monitor channel");
+        mute.setTooltip("Mute this channel in monitoring only");
+        mute.onClick = [this]() { engine.getChannel(chIndex).setMute(mute.getToggleState()); };
+        addAndMakeVisible(mute);
+        pan.setSliderStyle(juce::Slider::LinearHorizontal);
+        pan.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
+        pan.setRange(-1.0, 1.0, 0.01);
+        pan.setDoubleClickReturnValue(true, 0.0);
+        pan.setTitle("Monitor pan, channel " + juce::String(chIndex + 1));
+        pan.setValue(ch.getPan(), juce::dontSendNotification);
+        pan.onValueChange = [this]() { engine.getChannel(chIndex).setPan(static_cast<float>(pan.getValue())); };
+        addAndMakeVisible(pan);
 
         for (int i = 0; i < kMaxPrintInserts; ++i)
         {
@@ -99,88 +122,128 @@ namespace skelly
             engine.getChannel(chIndex).setName(scribbleStrip.getText());
         };
         addAndMakeVisible(scribbleStrip);
+        updatePrintRows();
     }
 
     void ChannelStripComponent::paint(juce::Graphics& g)
     {
         const auto body = getLocalBounds().toFloat().reduced(0.5f);
-        g.setColour(palette::bgStrip);
+        g.setGradientFill(juce::ColourGradient(juce::Colour(0xff1d2b35), 0.0f, 0.0f,
+                         palette::bgBay, 0.0f, body.getBottom(), false));
         g.fillRoundedRectangle(body, 7.0f);
         g.setColour(palette::borderLight);
         g.drawRoundedRectangle(body, 7.0f, 1.0f);
-        g.setColour(palette::emerald);
-        g.fillRoundedRectangle(8.0f, 7.0f, 17.0f, 2.0f, 1.0f);
-
         auto& ch = engine.getChannel(chIndex);
-
-        // Top channel number + name tag
+        const bool line = ch.getName().startsWithIgnoreCase("Line");
+        const auto accent = line ? palette::iceCyan : palette::emerald;
         g.setColour(palette::textPrimary);
-        g.setFont(juce::FontOptions(15.0f, juce::Font::bold));
-        g.drawText(juce::String(chIndex + 1).paddedLeft('0', 2), 8, 10, 28, 20, juce::Justification::centredLeft);
-
-        g.setColour(palette::textSecondary);
-        g.setFont(juce::FontOptions(9.5f, juce::Font::bold));
-        g.drawText("INPUT", 34, 12, getWidth() - 42, 16, juce::Justification::centredRight, true);
-
-        // GAIN & INSERTS labels
+        g.setFont(juce::FontOptions(14.0f, juce::Font::bold));
+        g.drawText(juce::String(chIndex + 1).paddedLeft('0', 2), 9, 7, 25, 21, juce::Justification::centredLeft);
+        g.setColour(accent);
+        g.setFont(juce::FontOptions(10.0f, juce::Font::bold));
+        g.drawText(line ? "LINE" : "MIC", 34, 7, getWidth() - 43, 21, juce::Justification::centredLeft);
         g.setColour(palette::textMuted);
-        g.setFont(juce::FontOptions(9.5f, juce::Font::bold));
         g.drawText("GAIN", gainCaption, juce::Justification::centredLeft);
-        g.setColour(palette::emerald);
-        g.drawText("PRINT FX", printHeader, juce::Justification::centredLeft);
         g.setColour(palette::textSecondary);
-        g.drawText(juce::String(ch.getLoadedPrintCount()) + "/8", printHeader, juce::Justification::centredRight);
+        g.drawText("INSERTS", printHeader, juce::Justification::centredLeft);
+        g.setColour(accent);
+        g.drawText(juce::String(ch.getLoadedPrintCount()) + " / 8", printHeader, juce::Justification::centredRight);
+
+        if (faderScale.getHeight() > 85)
+        {
+            g.setFont(juce::FontOptions(9.0f));
+            constexpr float marks[] { 12.0f, 6.0f, 0.0f, -6.0f, -12.0f, -24.0f, -48.0f };
+            for (auto mark : marks)
+            {
+                const int y = faderScale.getBottom() - juce::roundToInt(
+                    fader.valueToProportionOfLength(mark) * faderScale.getHeight());
+                g.setColour(mark == 0.0f ? accent : palette::textMuted);
+                g.drawText((mark > 0 ? "+" : "") + juce::String(juce::roundToInt(mark)),
+                           faderScale.getX(), y - 6, 20, 12, juce::Justification::centredRight);
+            }
+        }
+    }
+
+    void ChannelStripComponent::updatePrintRows()
+    {
+        auto& ch = engine.getChannel(chIndex);
+        unsigned mask = 0;
+        int firstEmpty = -1;
+        for (int i = 0; i < kMaxPrintInserts; ++i)
+        {
+            if (ch.getPrintSlot(i).isLoaded()) mask |= (1u << i);
+            else if (firstEmpty < 0) firstEmpty = i;
+        }
+        if (firstEmpty >= 0) mask |= (1u << firstEmpty);
+        if (visibleSlots == mask) return;
+        visibleSlots = mask;
+        resized();
+        repaint();
     }
 
     void ChannelStripComponent::resized()
     {
-        auto r = getLocalBounds().reduced(7, 6);
-        const bool compact = getHeight() <= 408 || getWidth() <= 132;
-        r.removeFromTop(23);
-        auto gainRow = r.removeFromTop(13);
-        gainValueLabel.setBounds(gainRow.removeFromRight(40));
-        gainCaption = gainRow;
-        const int knob = compact ? 38 : 52;
-        gainKnob.setBounds(r.removeFromTop(knob).withSizeKeepingCentre(knob, knob));
+        auto r = getLocalBounds().reduced(8, 7);
+        const bool compact = getHeight() < 360;
+        r.removeFromTop(25);
+        auto gain = r.removeFromTop(compact ? 38 : 47);
+        const int knob = compact ? 36 : 44;
+        gainKnob.setBounds(gain.removeFromLeft(knob + 3).withSizeKeepingCentre(knob, knob));
+        gain.removeFromLeft(5);
+        gainCaption = gain.removeFromTop(15);
+        gainValueLabel.setBounds(gainCaption.removeFromRight(40));
+        gain.removeFromTop(2);
+        hpf.setBounds(gain.removeFromLeft(juce::jmax(0, (gain.getWidth()-4)/2)).removeFromTop(18));
+        gain.removeFromLeft(4);
+        polarity.setBounds(gain.removeFromTop(18));
         inputMeter.setBounds(r.removeFromTop(6));
-        r.removeFromTop(3);
-        printHeader = r.removeFromTop(16);
+        r.removeFromTop(5);
+        printHeader = r.removeFromTop(17);
 
-        if (compact)
+        int count = 0;
+        for (int i = 0; i < kMaxPrintInserts; ++i) if (visibleSlots & (1u << i)) ++count;
+        const bool useGrid = compact ? count > 3 : count > 5;
+        int entry = 0;
+        juce::Rectangle<int> row;
+        for (int i = 0; i < kMaxPrintInserts; ++i)
         {
-            for (int row = 0; row < 4; ++row)
+            auto& slot = printSlotButtons[static_cast<size_t>(i)];
+            const bool show = (visibleSlots & (1u << i)) != 0;
+            slot.setVisible(show);
+            if (!show) continue;
+            if (!useGrid || entry % 2 == 0)
             {
-                auto slots = r.removeFromTop(16);
-                const int width = (slots.getWidth() - 3) / 2;
-                printSlotButtons[static_cast<size_t>(row * 2)].setBounds(slots.removeFromLeft(width));
-                slots.removeFromLeft(3);
-                printSlotButtons[static_cast<size_t>(row * 2 + 1)].setBounds(slots);
-                r.removeFromTop(2);
+                row = r.removeFromTop(compact ? 16 : 20);
+                r.removeFromTop(3);
             }
-        }
-        else
-        {
-            for (auto& slot : printSlotButtons)
+            if (useGrid && entry % 2 == 0 && entry + 1 < count)
             {
-                slot.setBounds(r.removeFromTop(20));
-                r.removeFromTop(2);
+                slot.setBounds(row.removeFromLeft((row.getWidth() - 3) / 2));
+                row.removeFromLeft(3);
             }
+            else slot.setBounds(row);
+            ++entry;
         }
+
         latencyLabel.setBounds(r.removeFromTop(14));
-        r.removeFromTop(3);
-        auto monRow = r.removeFromTop(compact ? 20 : 23);
-        monFxBadge.setBounds(monRow.removeFromRight(compact ? 29 : 40));
-        monRow.removeFromRight(3);
-        monitorButton.setBounds(monRow);
-        monitorButton.setButtonText(compact ? "MON" : "MONITOR");
-
+        monFxBadge.setBounds(r.removeFromTop(21));
+        r.removeFromTop(5);
+        pan.setBounds(r.removeFromTop(16));
         r.removeFromTop(4);
-        scribbleStrip.setBounds(r.removeFromBottom(compact ? 19 : 22));
+
+        scribbleStrip.setBounds(r.removeFromBottom(22));
+        auto monitors = r.removeFromBottom(21);
+        mute.setBounds(monitors.removeFromRight(23));
+        monitors.removeFromRight(3);
+        monitorButton.setBounds(monitors);
+        monitorButton.setButtonText("MONITOR");
         r.removeFromBottom(3);
-        faderValueLabel.setBounds(r.removeFromBottom(compact ? 15 : 19));
-        r.removeFromBottom(4);
-        faderMeter.setBounds(r.removeFromRight(compact ? 10 : 14));
-        r.removeFromRight(3);
+        faderValueLabel.setBounds(r.removeFromBottom(16));
+        r.removeFromBottom(3);
+
+        faderScale = r.removeFromLeft(r.getHeight() > 85 ? 22 : 0).reduced(0, 8);
+        faderMeter.setBounds(r.removeFromRight(12).reduced(0, 4));
+        r.removeFromRight(4);
         fader.setBounds(r);
     }
 
@@ -210,7 +273,15 @@ namespace skelly
         }
 
         const int monCount = ch.getLoadedMonitorCount();
-        monFxBadge.setButtonText(juce::String(monCount) + " FX");
+        monFxBadge.setButtonText(monCount ? "HEADPHONE FX  /  " + juce::String(monCount)
+                                        : "HEADPHONE FX  +");
+        monFxBadge.setColour(juce::TextButton::textColourOffId, palette::iceCyan);
+        if (!scribbleStrip.isBeingEdited())
+            scribbleStrip.setText(ch.getName(), juce::dontSendNotification);
+        hpf.setToggleState(ch.isHpfEnabled(), juce::dontSendNotification);
+        polarity.setToggleState(ch.isPhaseInverted(), juce::dontSendNotification);
+        mute.setToggleState(ch.isMute(), juce::dontSendNotification);
+        updatePrintRows();
     }
 
     void ChannelStripComponent::showPluginMenuForSlot(int slotIdx, bool isMonitorSlot)

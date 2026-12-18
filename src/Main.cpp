@@ -70,7 +70,7 @@ public:
         {
             if (auto* props = appProperties.getUserSettings())
             {
-                props->setValue("compactWindowBoundsV2", mainWindow->getWindowStateAsString());
+                props->setValue("studioWindowBoundsV3", mainWindow->getWindowStateAsString());
                 props->saveIfNeeded();
             }
             mainWindow = nullptr;
@@ -115,7 +115,8 @@ private:
             return stream != nullptr && image.isValid() && png.writeImageToStream(image, *stream);
         };
         const bool passed = capture("console-wide.png", 4, 1100, 620)
-                         && capture("console-compact-eight.png", 8, 680, 410);
+                         && capture("console-compact-eight.png", 8, 680, 410)
+                         && capture("console-studio-default.png", 2, 700, 565);
         mixer.setLookAndFeel(nullptr);
         return passed;
     }
@@ -148,12 +149,12 @@ private:
             bool restored = false;
             if (auto* userProps = props.getUserSettings())
             {
-                const auto saved = userProps->getValue("compactWindowBoundsV2");
+                const auto saved = userProps->getValue("studioWindowBoundsV3");
                 if (saved.isNotEmpty())
                     restored = restoreWindowStateFromString(saved);
             }
             if (!restored)
-                centreWithSize(680, 410);
+                centreWithSize(700, 565);
 
             setVisible(true);
             if (auto* peer = getPeer()) peer->setIcon(skelly::SkellyLookAndFeel::getEmblem());

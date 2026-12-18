@@ -22,7 +22,10 @@ namespace skelly
 
         AudioEngine& engine;
 
-        juce::Rectangle<int> fxHeader, routingHeader, outputHeader;
+        juce::Rectangle<int> fxHeader, routingHeader, outputHeader, peakBay;
+        juce::Label peakReadout;
+        unsigned visibleSlots = 0;
+        void updateMonitorRows();
         juce::Label dawStatusLabel;
         std::array<PluginSlotComponent, kMaxGlobalMonitorFx> globalFxSlots {
             PluginSlotComponent(true), PluginSlotComponent(true),

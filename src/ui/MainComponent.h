@@ -23,6 +23,15 @@ namespace skelly
         void timerCallback() override;
         void rebuildChassisCache();
         void layoutRack();
+        void addInput(bool line);
+        class AddInputPanel final : public juce::Component
+        {
+        public:
+            AddInputPanel();
+            void paint(juce::Graphics&) override;
+            void resized() override;
+            juce::TextButton mic { "+ ADD MIC" }, line { "+ ADD LINE" };
+        };
 
         AudioEngine& engine;
         TopBarComponent topBar;
@@ -31,7 +40,7 @@ namespace skelly
         juce::Label rackStatus;
         int lastActive = -1;
         std::array<std::unique_ptr<ChannelStripComponent>, kNumConsoleChannels> strips;
-        juce::TextButton addChannelButton { "+ ADD INPUT" };
+        AddInputPanel addPanel;
         MasterSectionComponent masterSection;
         juce::Image cachedChassisBg;
     };

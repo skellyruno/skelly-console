@@ -51,7 +51,7 @@ namespace skelly
         g.fillAll(palette::bgChassis);
         g.setColour(palette::borderDark);
         g.drawHorizontalLine(getHeight() - 1, 0.0f, static_cast<float>(getWidth()));
-        g.setColour(palette::emerald);
+        g.setColour(palette::iceCyan);
         g.fillRect(10, getHeight() - 2, 30, 2);
         g.drawImage(SkellyLookAndFeel::getEmblem(), juce::Rectangle<float>(11, 4, 40, 40));
         g.setColour(palette::textPrimary);
@@ -59,7 +59,7 @@ namespace skelly
         g.drawText("SKELLY", 52, 4, 120, 22, juce::Justification::centredLeft);
         g.setColour(palette::emerald);
         g.setFont(juce::FontOptions(9.5f, juce::Font::bold));
-        g.drawText("C O N S O L E", 53, 24, 124, 13, juce::Justification::centredLeft);
+        g.drawText("CONSOLE  /  STUDIO", 53, 24, 124, 13, juce::Justification::centredLeft);
     }
 
     void TopBarComponent::resized()
@@ -74,7 +74,7 @@ namespace skelly
         row.removeFromRight(6);
         dspLabel.setBounds(row.removeFromRight(61));
         row.removeFromRight(8);
-        fileButton.setBounds(row.removeFromLeft(45));
+        fileButton.setBounds(row.removeFromLeft(64));
         row.removeFromLeft(5);
         undoButton.setBounds(row.removeFromLeft(24));
         row.removeFromLeft(3);
