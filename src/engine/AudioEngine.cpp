@@ -29,9 +29,115 @@ namespace skelly
                 knownPlugins.recreateFromXml(*xml);
         }
 
-        // Startup and session restore do not open any audio device or start the test tone.
+        // Startup and session restore do not open any audio device or start any tone.
         for (auto& ch : channels) ch->prepareToPlay(getSampleRate(), getBufferSize());
+        undoStack.clear();
+        redoStack.clear();
         pushUndoSnapshot();
+    }
+
+    std::vector<AudioEngine::AudioDeviceEntry> AudioEngine::getAvailableAudioDevices()
+    {
+        std::vector<AudioDeviceEntry> result;
+        const auto& types = deviceManager.getAvailableDeviceTypes();
+        auto* current = deviceManager.getCurrentAudioDevice();
+        const auto currentType = current != nullptr ? current->getTypeName() : juce::String();
+        const auto currentSetup = deviceManager.getAudioDeviceSetup();
+
+        for (auto* type : types)
+        {
+            if (type == nullptr) continue;
+            type->scanForDevices();
+            const auto tName = type->getTypeName();
+
+            for (const auto& name : type->getDeviceNames(true))
+                result.push_back({ tName, name, true, isAudioRunning() && !isSimulatedMode()
+                                                          && tName == currentType && name == currentSetup.inputDeviceName });
+
+            for (const auto& name : type->getDeviceNames(false))
+                result.push_back({ tName, name, false, isAudioRunning() && !isSimulatedMode()
+                                                           && tName == currentType && name == currentSetup.outputDeviceName });
+        }
+        return result;
+    }
+
+    bool AudioEngine::selectAudioDevice(const juce::String& typeName, const juce::String& deviceName, bool isInput)
+    {
+        lastAudioError.clear();
+        const bool wasSim = simulatedMode.load(std::memory_order_relaxed);
+        const bool wasRunning = isAudioRunning();
+
+        if (wasSim)
+        {
+            stopTimer();
+            simulatedMode.store(false, std::memory_order_release);
+        }
+
+        if (deviceManager.getCurrentAudioDeviceType() != typeName)
+            deviceManager.setCurrentAudioDeviceType(typeName, true);
+
+        juce::AudioDeviceManager::AudioDeviceSetup setup = deviceManager.getAudioDeviceSetup();
+        if (isInput)
+        {
+            setup.inputDeviceName = deviceName;
+            setup.useDefaultInputChannels = true;
+            if (setup.outputDeviceName.isEmpty())
+            {
+                if (auto* t = deviceManager.getCurrentDeviceTypeObject())
+                {
+                    const auto outs = t->getDeviceNames(false);
+                    const int defOut = t->getDefaultDeviceIndex(false);
+                    if (defOut >= 0 && defOut < outs.size())
+                        setup.outputDeviceName = outs[defOut];
+                }
+                setup.useDefaultOutputChannels = true;
+            }
+        }
+        else
+        {
+            setup.outputDeviceName = deviceName;
+            setup.useDefaultOutputChannels = true;
+            if (setup.inputDeviceName.isEmpty())
+            {
+                if (auto* t = deviceManager.getCurrentDeviceTypeObject())
+                {
+                    const auto ins = t->getDeviceNames(true);
+                    const int defIn = t->getDefaultDeviceIndex(true);
+                    if (defIn >= 0 && defIn < ins.size())
+                        setup.inputDeviceName = ins[defIn];
+                }
+                setup.useDefaultInputChannels = true;
+            }
+        }
+
+        // Open device (keeps 8 max inputs / 2 outputs if supported by hardware)
+        if (!wasRunning || wasSim)
+            sharedBridge.openOrCreate(true);
+
+        const auto err = deviceManager.setAudioDeviceSetup(setup, true);
+        if (err.isNotEmpty())
+        {
+            lastAudioError = err;
+            stopAudio();
+            return false;
+        }
+
+        if (deviceManager.getCurrentAudioDevice() == nullptr)
+        {
+            // Fallback initialise if device manager had never opened a device yet
+            const auto initErr = deviceManager.initialise(kNumConsoleChannels, 2, nullptr, true, {}, &setup);
+            if (initErr.isNotEmpty())
+            {
+                lastAudioError = initErr;
+                stopAudio();
+                return false;
+            }
+        }
+
+        deviceManager.removeAudioCallback(this);
+        deviceManager.addAudioCallback(this);
+        audioRunning.store(true, std::memory_order_release);
+        return true;
     }
 
     void AudioEngine::stopAudio()
@@ -72,6 +178,7 @@ namespace skelly
 
             {
                 const juce::ScopedLock sl(audioLock);
+                smoothMasterGain.reset(sr, 0.003);
                 for (auto& ch : channels) ch->prepareToPlay(sr, bs);
                 for (auto& g : globalMonitorSlots)
                     if (g.instance != nullptr) g.instance->prepareToPlay(sr, bs);
@@ -166,6 +273,8 @@ namespace skelly
             simInputBuf.setSample(2, i, kick);
             simInputBuf.setSample(3, i, (vocal + kick) * 0.18f);
             simPhase += inc;
+            if (simPhase > juce::MathConstants<double>::twoPi * 400.0)
+                simPhase = std::fmod(simPhase, juce::MathConstants<double>::twoPi * 400.0);
         }
 
         const float* inPtrs[kNumConsoleChannels];
@@ -340,26 +449,67 @@ namespace skelly
 
     void AudioEngine::scanVst3Plugins(std::function<void(int)> onFinished)
     {
-        juce::Thread::launch([this, cb = std::move(onFinished)]()
+        bool expected = false;
+        if (!scanningPlugins.compare_exchange_strong(expected, true))
+            return;
+
+        const auto seedTypes = knownPlugins.getTypes();
+        const int previousCount = seedTypes.size();
+        const auto cacheFile = getPluginCacheFile();
+        const auto deadFile = cacheFile.getSiblingFile("dead_plugins.txt");
+        juce::Thread::launch([this, cb = std::move(onFinished), seedTypes, previousCount, cacheFile, deadFile]()
         {
+            juce::KnownPluginList discovered;
+            for (const auto& t : seedTypes)
+                discovered.addType(t);
+
+            bool changed = false;
             for (int i = 0; i < formatManager.getNumFormats(); ++i)
             {
                 auto* fmt = formatManager.getFormat(i);
                 if (fmt == nullptr) continue;
 
-                juce::FileSearchPath paths = fmt->getDefaultLocationsToSearch();
-                juce::PluginDirectoryScanner scanner(knownPlugins, *fmt, paths, true,
-                                                     getPluginCacheFile().getSiblingFile("dead_plugins.txt"));
+                // Skip non-existent search directories up front so scans finish much faster.
+                juce::FileSearchPath rawPaths = fmt->getDefaultLocationsToSearch();
+                juce::FileSearchPath existingPaths;
+                for (int p = 0; p < rawPaths.getNumPaths(); ++p)
+                {
+                    const auto dir = rawPaths[p];
+                    if (dir.isDirectory())
+                        existingPaths.addIfNotAlreadyThere(dir);
+                }
+                if (existingPaths.getNumPaths() == 0)
+                    continue;
+
+                const int before = discovered.getNumTypes();
+                juce::PluginDirectoryScanner scanner(discovered, *fmt, existingPaths, true, deadFile);
                 juce::String name;
+                // dontRescanIfAlreadyInList=true skips cached, unchanged plugins immediately.
                 while (scanner.scanNextFile(true, name)) {}
+                if (discovered.getNumTypes() != before)
+                    changed = true;
             }
 
-            if (auto xml = knownPlugins.createXml())
-                xml->writeTo(getPluginCacheFile());
+            if (changed || !cacheFile.existsAsFile())
+            {
+                if (auto xml = discovered.createXml())
+                    xml->writeTo(cacheFile);
+            }
 
-            const int count = knownPlugins.getNumTypes();
-            if (cb)
-                juce::MessageManager::callAsync([cb, count]() { cb(count); });
+            const auto foundTypes = discovered.getTypes();
+            const int count = foundTypes.size();
+            juce::MessageManager::callAsync([this, cb, count, previousCount, foundTypes]()
+            {
+                if (count != previousCount)
+                {
+                    knownPlugins.clear();
+                    for (const auto& t : foundTypes)
+                        knownPlugins.addType(t);
+                }
+                scanningPlugins.store(false, std::memory_order_release);
+                if (cb)
+                    cb(count);
+            });
         });
     }
 
@@ -446,18 +596,8 @@ namespace skelly
 
     bool AudioEngine::saveSessionToFile(const juce::File& file) const
     {
-        auto root = std::make_unique<juce::XmlElement>("SkellyConsoleSession");
-        root->setAttribute("version", SKELLY_VERSION_STRING);
-        root->setAttribute("outputLevelDb", static_cast<double>(getOutputLevelDb()));
-        root->setAttribute("mono", isMono());
-        root->setAttribute("dim", isDim());
-        root->setAttribute("mute", isMute());
-        root->setAttribute("globalFxBypassed", isGlobalFxBypassed());
-
-        for (const auto& ch : channels)
-            root->addChildElement(ch->saveToXml().release());
-
-        return root->writeTo(file);
+        auto xml = juce::XmlDocument::parse(serializeStateXml(true));
+        return xml != nullptr && xml->writeTo(file);
     }
 
     bool AudioEngine::loadSessionFromFile(const juce::File& file)
@@ -466,13 +606,99 @@ namespace skelly
         if (root == nullptr || !root->hasTagName("SkellyConsoleSession"))
             return false;
 
-        setOutputLevelDb(static_cast<float>(root->getDoubleAttribute("outputLevelDb", 0.0)));
-        setMono(root->getBoolAttribute("mono", false));
-        setDim(root->getBoolAttribute("dim", false));
-        setMute(root->getBoolAttribute("mute", false));
-        setGlobalFxBypassed(root->getBoolAttribute("globalFxBypassed", false));
+        suppressUndoPush = true;
+        applyStateXml(*root, true);
+        suppressUndoPush = false;
+        undoStack.clear();
+        redoStack.clear();
+        pushUndoSnapshot();
+        return true;
+    }
 
-        for (auto* chEl : root->getChildWithTagNameIterator("Channel"))
+    juce::String AudioEngine::serializeStateXml(bool includePlugins) const
+    {
+        auto root = std::make_unique<juce::XmlElement>("SkellyConsoleSession");
+        root->setAttribute("version", SKELLY_VERSION_STRING);
+        root->setAttribute("activeChannelCount", getActiveChannelCount());
+        root->setAttribute("outputLevelDb", static_cast<double>(getOutputLevelDb()));
+        root->setAttribute("mono", isMono());
+        root->setAttribute("dim", isDim());
+        root->setAttribute("mute", isMute());
+        root->setAttribute("globalFxBypassed", isGlobalFxBypassed());
+
+        if (includePlugins)
+        {
+            auto* globals = root->createNewChildElement("GlobalMonitorInserts");
+            for (int i = 0; i < kMaxGlobalMonitorFx; ++i)
+            {
+                const auto& slot = globalMonitorSlots[static_cast<size_t>(i)];
+                if (slot.isLoaded())
+                {
+                    auto* el = globals->createNewChildElement("Slot");
+                    el->setAttribute("index", i);
+                    el->setAttribute("bypassed", slot.bypassed.load());
+                    if (auto descXml = slot.description.createXml())
+                        el->addChildElement(descXml.release());
+                    juce::MemoryBlock state;
+                    slot.instance->getStateInformation(state);
+                    el->setAttribute("state", state.toBase64Encoding());
+                }
+            }
+        }
+
+        for (const auto& ch : channels)
+        {
+            auto chXml = ch->saveToXml();
+            if (!includePlugins)
+            {
+                if (auto* p = chXml->getChildByName("PrintInserts")) chXml->removeChildElement(p, true);
+                if (auto* m = chXml->getChildByName("MonitorInserts")) chXml->removeChildElement(m, true);
+            }
+            root->addChildElement(chXml.release());
+        }
+
+        return root->toString();
+    }
+
+    void AudioEngine::applyStateXml(const juce::XmlElement& root, bool restorePlugins)
+    {
+        if (root.hasAttribute("activeChannelCount"))
+            setActiveChannelCount(root.getIntAttribute("activeChannelCount", 2));
+        setOutputLevelDb(static_cast<float>(root.getDoubleAttribute("outputLevelDb", 0.0)));
+        setMono(root.getBoolAttribute("mono", false));
+        setDim(root.getBoolAttribute("dim", false));
+        setMute(root.getBoolAttribute("mute", false));
+        setGlobalFxBypassed(root.getBoolAttribute("globalFxBypassed", false));
+
+        if (restorePlugins)
+        {
+            for (int i = 0; i < kMaxGlobalMonitorFx; ++i)
+                removeGlobalMonitorPlugin(i);
+            if (auto* globals = root.getChildByName("GlobalMonitorInserts"))
+            {
+                for (auto* slotEl : globals->getChildWithTagNameIterator("Slot"))
+                {
+                    const int sIdx = slotEl->getIntAttribute("index", -1);
+                    if (sIdx < 0 || sIdx >= kMaxGlobalMonitorFx) continue;
+                    if (auto* descEl = slotEl->getChildByName("PLUGIN"))
+                    {
+                        juce::PluginDescription desc;
+                        if (desc.loadFromXml(*descEl))
+                        {
+                            loadGlobalMonitorPlugin(sIdx, desc);
+                            auto& slot = globalMonitorSlots[static_cast<size_t>(sIdx)];
+                            slot.bypassed.store(slotEl->getBoolAttribute("bypassed", false), std::memory_order_relaxed);
+                            const auto b64 = slotEl->getStringAttribute("state");
+                            juce::MemoryBlock mb;
+                            if (b64.isNotEmpty() && mb.fromBase64Encoding(b64) && slot.instance != nullptr)
+                                slot.instance->setStateInformation(mb.getData(), static_cast<int>(mb.getSize()));
+                        }
+                    }
+                }
+            }
+        }
+
+        for (auto* chEl : root.getChildWithTagNameIterator("Channel"))
         {
             const int idx = chEl->getIntAttribute("index", -1);
             if (idx < 0 || idx >= kNumConsoleChannels) continue;
@@ -488,7 +714,13 @@ namespace skelly
             ch.setStereoLinked(chEl->getBoolAttribute("stereoLinked", false));
             ch.setMonitorEnabled(chEl->getBoolAttribute("monitor", true));
 
-            // Restore saved VST3 Print Inserts + plugin Base64 state
+            if (!restorePlugins) continue;
+
+            for (int i = 0; i < kMaxPrintInserts; ++i)
+                ch.removePrintPlugin(i, audioLock);
+            for (int i = 0; i < kMaxMonitorInserts; ++i)
+                ch.removeMonitorPlugin(i, audioLock);
+
             if (auto* prints = chEl->getChildByName("PrintInserts"))
             {
                 for (auto* slotEl : prints->getChildWithTagNameIterator("Slot"))
@@ -511,8 +743,29 @@ namespace skelly
                     }
                 }
             }
+            if (auto* mons = chEl->getChildByName("MonitorInserts"))
+            {
+                for (auto* slotEl : mons->getChildWithTagNameIterator("Slot"))
+                {
+                    const int sIdx = slotEl->getIntAttribute("index", -1);
+                    if (sIdx < 0 || sIdx >= kMaxMonitorInserts) continue;
+                    if (auto* descEl = slotEl->getChildByName("PLUGIN"))
+                    {
+                        juce::PluginDescription desc;
+                        if (desc.loadFromXml(*descEl))
+                        {
+                            loadMonitorPlugin(idx, sIdx, desc);
+                            ch.setMonitorBypassed(sIdx, slotEl->getBoolAttribute("bypassed", false));
+                            const auto b64 = slotEl->getStringAttribute("state");
+                            juce::MemoryBlock mb;
+                            if (b64.isNotEmpty() && mb.fromBase64Encoding(b64))
+                                if (auto* inst = ch.getMonitorSlot(sIdx).instance.get())
+                                    inst->setStateInformation(mb.getData(), static_cast<int>(mb.getSize()));
+                        }
+                    }
+                }
+            }
         }
-        return true;
     }
 
     void AudioEngine::setChannelFaderLinked(int idx, float db) noexcept
@@ -525,13 +778,12 @@ namespace skelly
 
     void AudioEngine::pushUndoSnapshot()
     {
-        auto root = std::make_unique<juce::XmlElement>("SkellyConsoleSession");
-        root->setAttribute("outputLevelDb", static_cast<double>(getOutputLevelDb()));
-        for (const auto& ch : channels)
-            root->addChildElement(ch->saveToXml().release());
-
-        undoStack.push_back(root->toString());
-        if (undoStack.size() > 32)
+        if (suppressUndoPush) return;
+        const auto snap = serializeStateXml(false);
+        if (!undoStack.empty() && undoStack.back() == snap)
+            return;
+        undoStack.push_back(snap);
+        if (undoStack.size() > 48)
             undoStack.erase(undoStack.begin());
         redoStack.clear();
     }
@@ -543,18 +795,9 @@ namespace skelly
         undoStack.pop_back();
         if (auto xml = juce::XmlDocument::parse(undoStack.back()))
         {
-            setOutputLevelDb(static_cast<float>(xml->getDoubleAttribute("outputLevelDb", 0.0)));
-            for (auto* chEl : xml->getChildWithTagNameIterator("Channel"))
-            {
-                const int idx = chEl->getIntAttribute("index", -1);
-                if (idx >= 0 && idx < kNumConsoleChannels)
-                {
-                    auto& ch = *channels[static_cast<size_t>(idx)];
-                    ch.setInputGainDb(static_cast<float>(chEl->getDoubleAttribute("inputGainDb", 0.0)));
-                    ch.setFaderDb(static_cast<float>(chEl->getDoubleAttribute("faderDb", 0.0)));
-                    ch.setMonitorEnabled(chEl->getBoolAttribute("monitor", true));
-                }
-            }
+            suppressUndoPush = true;
+            applyStateXml(*xml, false);
+            suppressUndoPush = false;
             return true;
         }
         return false;
@@ -568,18 +811,9 @@ namespace skelly
         undoStack.push_back(snap);
         if (auto xml = juce::XmlDocument::parse(snap))
         {
-            setOutputLevelDb(static_cast<float>(xml->getDoubleAttribute("outputLevelDb", 0.0)));
-            for (auto* chEl : xml->getChildWithTagNameIterator("Channel"))
-            {
-                const int idx = chEl->getIntAttribute("index", -1);
-                if (idx >= 0 && idx < kNumConsoleChannels)
-                {
-                    auto& ch = *channels[static_cast<size_t>(idx)];
-                    ch.setInputGainDb(static_cast<float>(chEl->getDoubleAttribute("inputGainDb", 0.0)));
-                    ch.setFaderDb(static_cast<float>(chEl->getDoubleAttribute("faderDb", 0.0)));
-                    ch.setMonitorEnabled(chEl->getBoolAttribute("monitor", true));
-                }
-            }
+            suppressUndoPush = true;
+            applyStateXml(*xml, false);
+            suppressUndoPush = false;
             return true;
         }
         return false;

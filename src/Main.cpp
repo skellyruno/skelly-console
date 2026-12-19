@@ -16,10 +16,15 @@ public:
 
     void initialise(const juce::String& commandLine) override
     {
-        if (commandLine.startsWith("--ui-smoke-dir="))
+        const auto cleanCli = commandLine.trim().unquoted().trim();
+        if (cleanCli.startsWith("--ui-smoke-dir="))
         {
-            const auto output = juce::File(commandLine.fromFirstOccurrenceOf("=", false, false).unquoted());
-            setApplicationReturnValue(renderUiSmoke(output) ? 0 : 1);
+            const auto rawPath = cleanCli.fromFirstOccurrenceOf("=", false, false)
+                                         .trim()
+                                         .trimCharactersAtStart("\"")
+                                         .trimCharactersAtEnd("\"")
+                                         .trim();
+            setApplicationReturnValue(renderUiSmoke(juce::File(rawPath)) ? 0 : 1);
             quit();
             return;
         }
@@ -31,6 +36,11 @@ public:
         appProperties.setStorageParameters(opts);
 
         lookAndFeel = std::make_unique<skelly::SkellyLookAndFeel>();
+        if (auto* props = appProperties.getUserSettings())
+        {
+            const int savedTheme = props->getIntValue("consoleTheme", 0);
+            lookAndFeel->setTheme(static_cast<skelly::ConsoleTheme>(savedTheme));
+        }
         juce::LookAndFeel::setDefaultLookAndFeel(lookAndFeel.get());
 
         engine = std::make_unique<skelly::AudioEngine>();
@@ -83,7 +93,7 @@ public:
         {
             if (auto* props = appProperties.getUserSettings())
             {
-                props->setValue("studioWindowBoundsV3", mainWindow->getWindowStateAsString());
+                props->setValue("studioWindowBoundsV4", mainWindow->getWindowStateAsString());
                 props->saveIfNeeded();
             }
             mainWindow = nullptr;
@@ -131,13 +141,13 @@ private:
                 && image.getHeight() == juce::roundToInt(height * scale) && png.writeImageToStream(image, *stream);
         };
         using Strip = skelly::ChannelStripComponent;
-        static_assert(!Strip::useCondensedFxBank(360, 8) && !Strip::useCondensedFxBank(300, 2)
-                       && Strip::useCondensedFxBank(300, 3) && Strip::useCondensedFxBank(300, 8));
-        bool passed = capture("console-wide.png", 4, 1100, 620)
-                   && capture("console-compact-eight.png", 8, 680, 410)
-                   && capture("console-minimum.png", 8, 640, 380);
-        auto* next = dynamic_cast<juce::TextButton*>(mixer.findChildWithID("rack-right"));
-        auto* previous = dynamic_cast<juce::TextButton*>(mixer.findChildWithID("rack-left"));
+        static_assert(!Strip::useCondensedFxBank(400, 8) && !Strip::useCondensedFxBank(330, 2)
+                       && Strip::useCondensedFxBank(330, 3) && Strip::useCondensedFxBank(330, 8));
+        bool passed = capture("console-wide.png", 4, 1221, 688)
+                   && capture("console-compact-eight.png", 8, 755, 455)
+                   && capture("console-minimum.png", 8, 710, 422);
+        auto* next = dynamic_cast<juce::Button*>(mixer.findChildWithID("rack-right"));
+        auto* previous = dynamic_cast<juce::Button*>(mixer.findChildWithID("rack-left"));
         const auto* range = dynamic_cast<const juce::Label*>(mixer.findChildWithID("rack-range"));
         passed = passed && next != nullptr && previous != nullptr && range != nullptr;
         if (passed)
@@ -146,20 +156,32 @@ private:
             passed = next->isEnabled() && !previous->isEnabled() && before.contains("View 01-");
             next->onClick();
             passed = passed && previous->isEnabled() && range->getText().contains("View 02-")
-                     && capture("console-rack-paged.png", 8, 640, 380);
+                     && capture("console-rack-paged.png", 8, 710, 422);
             previous->onClick();
             passed = passed && range->getText() == before;
         }
-        passed = passed && capture("console-studio-default.png", 2, 700, 565)
-                        && capture("console-studio-125.png", 2, 700, 565, 1.25f)
-                        && capture("console-studio-150.png", 2, 700, 565, 1.50f);
+        passed = passed && capture("console-studio-default.png", 2, 777, 627)
+                        && capture("console-studio-125.png", 2, 777, 627, 1.25f)
+                        && capture("console-studio-150.png", 2, 777, 627, 1.50f);
+        // Verify click-to-cycle themes render cleanly
+        theme.cycleTheme();
+        mixer.applyTheme();
+        passed = passed && theme.getTheme() == skelly::ConsoleTheme::uadAmber
+                        && capture("console-theme-amber.png", 2, 777, 627);
+        theme.cycleTheme();
+        mixer.applyTheme();
+        passed = passed && theme.getTheme() == skelly::ConsoleTheme::arcticSlate
+                        && capture("console-theme-slate.png", 2, 777, 627);
+        theme.cycleTheme();
+        mixer.applyTheme();
+        passed = passed && theme.getTheme() == skelly::ConsoleTheme::skellyGreen;
         inactiveEngine.getChannel(0).setInputGainDb(5.5f);
         inactiveEngine.getChannel(0).setFaderDb(-8.0f);
         inactiveEngine.getChannel(0).setMonitorEnabled(false);
         inactiveEngine.getChannel(1).setPan(0.36f);
         inactiveEngine.setOutputLevelDb(-6.0f);
         inactiveEngine.setMute(true);
-        passed = passed && capture("console-restored-controls.png", 2, 700, 565);
+        passed = passed && capture("console-restored-controls.png", 2, 777, 627);
         const auto find = [](auto&& self, const juce::Component& root, const char* id) -> const juce::Component*
         {
             if (root.getComponentID() == id) return &root;
@@ -195,7 +217,7 @@ private:
         passed = passed && juce::jmax(inactiveEngine.getOutputPeakL(), inactiveEngine.getOutputPeakR()) > 0.001f
                         && inactiveEngine.isAudioRunning() && inactiveEngine.isSimulatedMode()
                         && inactiveEngine.getDeviceManager().getCurrentAudioDevice() == nullptr
-                        && capture("console-interface-simulated.png", 2, 700, 565);
+                        && capture("console-interface-simulated.png", 2, 777, 627);
         inactiveEngine.stopAudio();
         passed = passed && !inactiveEngine.isAudioRunning();
         mixer.setLookAndFeel(nullptr);
@@ -214,9 +236,12 @@ private:
         const auto hwnd = static_cast<HWND>(peer->getNativeHandle());
         if (hwnd == nullptr) return;
         const BOOL dark = TRUE;
-        const COLORREF caption = RGB(15, 16, 18);
-        const COLORREF text = RGB(237, 236, 231);
-        const COLORREF border = RGB(43, 45, 49);
+        const auto cap = skelly::palette::bgRailBottom;
+        const auto txt = skelly::palette::textPrimary;
+        const auto brd = skelly::palette::borderLight;
+        const COLORREF caption = RGB(cap.getRed(), cap.getGreen(), cap.getBlue());
+        const COLORREF text = RGB(txt.getRed(), txt.getGreen(), txt.getBlue());
+        const COLORREF border = RGB(brd.getRed(), brd.getGreen(), brd.getBlue());
         ::DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, &dark, sizeof(dark));
         ::DwmSetWindowAttribute(hwnd, DWMWA_CAPTION_COLOR, &caption, sizeof(caption));
         ::DwmSetWindowAttribute(hwnd, DWMWA_TEXT_COLOR, &text, sizeof(text));
@@ -246,20 +271,32 @@ private:
                              juce::Colour(0xff06080a),
                              DocumentWindow::allButtons)
         {
+            auto* content = new skelly::MainComponent(audioEngine);
+            content->onThemeChanged = [this, &props](skelly::ConsoleTheme t)
+            {
+                if (auto* userProps = props.getUserSettings())
+                {
+                    userProps->setValue("consoleTheme", static_cast<int>(t));
+                    userProps->saveIfNeeded();
+                }
+                setBackgroundColour(skelly::palette::bgChassis);
+                if (auto* peer = getPeer())
+                    darkWindowFrame(peer);
+            };
             setUsingNativeTitleBar(true);
-            setContentOwned(new skelly::MainComponent(audioEngine), true);
+            setContentOwned(content, true);
             setResizable(true, true);
-            setResizeLimits(640, 380, 3840, 2160);
+            setResizeLimits(710, 422, 3840, 2160);
 
             bool restored = false;
             if (auto* userProps = props.getUserSettings())
             {
-                const auto saved = userProps->getValue("studioWindowBoundsV3");
+                const auto saved = userProps->getValue("studioWindowBoundsV4");
                 if (saved.isNotEmpty())
                     restored = restoreWindowStateFromString(saved);
             }
             if (!restored)
-                centreWithSize(700, 565);
+                centreWithSize(777, 627);
 
             setVisible(true);
             if (auto* peer = getPeer())
