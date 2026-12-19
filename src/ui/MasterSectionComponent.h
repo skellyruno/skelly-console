@@ -16,6 +16,7 @@ namespace skelly
         void paint(juce::Graphics& g) override;
         void resized() override;
         void refreshTelemetry();
+        void applyTheme();
 
     private:
         void showGlobalPluginMenu(int slotIdx);

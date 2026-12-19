@@ -343,13 +343,32 @@ namespace skelly
         xml->setAttribute("stereoLinked", isStereoLinked());
         xml->setAttribute("monitor", isMonitorEnabled());
 
-        auto* prints = xml->createNewChildElement("PrintInserts");
-        for (int i = 0; i < kMaxPrintInserts; ++i)
+        if (auto* prints = xml->createNewChildElement("PrintInserts"); prints != nullptr)
         {
-            const auto& slot = printSlots[static_cast<size_t>(i)];
+            for (int i = 0; i < kMaxPrintInserts; ++i)
+            {
+                const auto& slot = printSlots[static_cast<size_t>(i)];
+                if (slot.isLoaded())
+                {
+                    auto* el = prints->createNewChildElement("Slot");
+                    el->setAttribute("index", i);
+                    el->setAttribute("bypassed", slot.bypassed.load());
+                    if (auto descXml = slot.description.createXml())
+                        el->addChildElement(descXml.release());
+
+                    juce::MemoryBlock state;
+                    slot.instance->getStateInformation(state);
+                    el->setAttribute("state", state.toBase64Encoding());
+                }
+            }
+        }
+        auto* mons = xml->createNewChildElement("MonitorInserts");
+        for (int i = 0; i < kMaxMonitorInserts; ++i)
+        {
+            const auto& slot = monitorSlots[static_cast<size_t>(i)];
             if (slot.isLoaded())
             {
-                auto* el = prints->createNewChildElement("Slot");
+                auto* el = mons->createNewChildElement("Slot");
                 el->setAttribute("index", i);
                 el->setAttribute("bypassed", slot.bypassed.load());
                 if (auto descXml = slot.description.createXml())

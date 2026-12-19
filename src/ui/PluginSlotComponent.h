@@ -10,7 +10,7 @@ namespace skelly
     public:
         std::function<void()> onLeftClick;
         std::function<void()> onRightClick;
-        juce::String emptyCaption { "+   VST3" };
+        juce::String emptyCaption { "+  VST3" };
         int slotNumber = 0;
 
         explicit PluginSlotComponent(bool isMonitorSlot = false)
@@ -56,52 +56,69 @@ namespace skelly
         void paint(juce::Graphics& g) override
         {
             auto r = getLocalBounds().toFloat().reduced(0.5f);
-            g.setColour(isMouseOver() ? palette::bgPanel.brighter(0.12f)
-                                      : (isLoaded ? palette::bgPanel : palette::bgBay));
-            g.fillRoundedRectangle(r, 2.5f);
-
             const auto accent = monitorStyle ? palette::iceCyan : palette::emerald;
+            const bool activeHover = isMouseOver();
+
             if (isLoaded)
             {
-                g.setGradientFill(juce::ColourGradient(palette::bgPanel.brighter(0.12f), 0.0f, r.getY(),
-                                  palette::bgBay, 0.0f, r.getBottom(), false));
-                g.fillRoundedRectangle(r, 2.5f);
+                g.setGradientFill(juce::ColourGradient(
+                    palette::bgPanel.brighter(activeHover ? 0.16f : 0.08f), 0.0f, r.getY(),
+                    palette::bgBay.brighter(0.05f), 0.0f, r.getBottom(), false));
+                g.fillRoundedRectangle(r, 3.0f);
+
+                // UAD-style left accent power rail on loaded FX cartridges
+                auto rail = r.withWidth(3.0f).reduced(0.0f, 2.0f).translated(1.5f, 0.0f);
+                g.setColour(isBypassed ? palette::textMuted.withAlpha(0.35f) : accent.withAlpha(0.92f));
+                g.fillRoundedRectangle(rail, 1.2f);
             }
-            g.setColour(isLoaded ? (isBypassed ? palette::borderLight : accent.withAlpha(0.28f))
-                                 : palette::borderDark.withAlpha(0.78f));
-            if (hasKeyboardFocus(false) || isMouseOver()) g.setColour(accent);
-            g.drawRoundedRectangle(r, 3.0f, 1.0f);
+            else
+            {
+                g.setColour(activeHover ? palette::bgPanel.interpolatedWith(accent, 0.06f) : palette::bgBay.darker(0.18f));
+                g.fillRoundedRectangle(r, 3.0f);
+            }
+
+            g.setColour(isLoaded ? (isBypassed ? palette::borderLight.withAlpha(0.75f) : accent.withAlpha(0.38f))
+                                 : palette::borderDark.withAlpha(0.88f));
+            if (hasKeyboardFocus(false) || activeHover)
+                g.setColour(accent.withAlpha(0.88f));
+            g.drawRoundedRectangle(r, 3.0f, hasKeyboardFocus(false) ? 1.1f : 0.85f);
 
             if (!isLoaded)
             {
-                g.setColour(palette::textSecondary);
-                g.setFont(palette::print(10.0f, juce::Font::bold));
-                g.drawFittedText(emptyCaption, getLocalBounds().reduced(7, 0),
+                g.setColour(activeHover ? palette::textPrimary : palette::textSecondary);
+                g.setFont(palette::print(10.5f, juce::Font::bold));
+                g.drawFittedText(emptyCaption, getLocalBounds().reduced(8, 0),
                                  juce::Justification::centredLeft, 1, 0.75f);
                 return;
             }
 
-            // Status LED dot
-            const juce::Rectangle<float> lamp(r.getX() + 6.0f, r.getCentreY() - 2.5f, 5.0f, 5.0f);
-            g.setColour(isBypassed ? palette::textMuted : accent);
-            if (isBypassed) g.drawEllipse(lamp, 0.9f);
-            else g.fillEllipse(lamp);
-
-            // Plugin name
-            g.setColour(isBypassed ? palette::textSecondary : palette::textPrimary);
-            g.setFont(palette::print(11.0f, juce::Font::bold));
-            auto titleBox = getLocalBounds().withTrimmedLeft(15).withTrimmedRight(4);
-            if (slotNumber > 0 && getWidth() > 97)
+            // Status LED dot (hollow ring when bypassed)
+            const juce::Rectangle<float> lamp(r.getX() + 8.5f, r.getCentreY() - 2.6f, 5.2f, 5.2f);
+            if (isBypassed)
             {
-                const auto index = titleBox.removeFromRight(19);
-                g.setFont(palette::print(9.0f, juce::Font::bold));
+                g.setColour(palette::textMuted);
+                g.drawEllipse(lamp, 1.0f);
+            }
+            else
+            {
+                g.setColour(accent.withAlpha(0.25f));
+                g.fillEllipse(lamp.expanded(2.0f));
+                g.setColour(accent);
+                g.fillEllipse(lamp);
+            }
+
+            // Plugin name + physical slot number
+            auto titleBox = getLocalBounds().withTrimmedLeft(18).withTrimmedRight(5);
+            if (slotNumber > 0 && getWidth() > 106)
+            {
+                const auto index = titleBox.removeFromRight(21);
+                g.setFont(palette::digits(9.5f, juce::Font::bold));
                 g.setColour(palette::textMuted);
                 g.drawText(juce::String(slotNumber).paddedLeft('0', 2), index, juce::Justification::centredRight);
-                g.setFont(palette::print(11.0f, juce::Font::bold));
-                g.setColour(isBypassed ? palette::textSecondary : palette::textPrimary);
             }
-            g.drawText(pluginName, titleBox,
-                       juce::Justification::centredLeft, true);
+            g.setFont(palette::print(11.5f, juce::Font::bold));
+            g.setColour(isBypassed ? palette::textSecondary : palette::textPrimary);
+            g.drawText(pluginName, titleBox, juce::Justification::centredLeft, true);
         }
 
         void mouseEnter(const juce::MouseEvent&) override { repaint(); }

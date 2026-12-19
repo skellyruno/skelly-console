@@ -31,7 +31,18 @@ namespace skelly
         void audioDeviceAboutToStart(juce::AudioIODevice* device) override;
         void audioDeviceStopped() override;
 
-        // Simulated 8x8 interface mode (runs out of the box even with no ASIO interface plugged in)
+        // Real device listing & selection (audio stays off until the user picks a device)
+        struct AudioDeviceEntry
+        {
+            juce::String typeName;
+            juce::String name;
+            bool isInput = false;
+            bool isActive = false;
+        };
+        std::vector<AudioDeviceEntry> getAvailableAudioDevices();
+        bool selectAudioDevice(const juce::String& typeName, const juce::String& deviceName, bool isInput);
+
+        // Internal fixture hook (not exposed in UI menus)
         void setSimulatedMode(bool enabled);
         void stopAudio();
         bool isAudioRunning() const noexcept { return audioRunning.load(std::memory_order_acquire); }
@@ -46,6 +57,7 @@ namespace skelly
 
         // VST3 Hosting & Scanning
         void scanVst3Plugins(std::function<void(int)> onFinished = nullptr);
+        bool isScanningPlugins() const noexcept { return scanningPlugins.load(std::memory_order_relaxed); }
         const juce::KnownPluginList& getKnownPlugins() const { return knownPlugins; }
 
         void loadPrintPlugin(int channelIdx, int slotIdx, const juce::PluginDescription& desc);
@@ -98,6 +110,8 @@ namespace skelly
         bool saveSessionToFile(const juce::File& file) const;
         bool loadSessionFromFile(const juce::File& file);
         void pushUndoSnapshot();
+        bool canUndo() const noexcept { return undoStack.size() > 1; }
+        bool canRedo() const noexcept { return !redoStack.empty(); }
         bool undo();
         bool redo();
 
@@ -120,7 +134,9 @@ namespace skelly
 
         std::atomic<int>    activeChannelCount { 2 }; // Starts clean: 1 Mic + 1 Line (0% CPU for inactive strips)
         std::atomic<bool>   simulatedMode     { false };
-        std::atomic<bool> audioRunning { false };
+        std::atomic<bool>   audioRunning      { false };
+        std::atomic<bool>   scanningPlugins   { false };
+        bool suppressUndoPush = false;
         juce::String lastAudioError;
         std::atomic<double> currentSampleRate { 48000.0 };
         std::atomic<int>    currentBufferSize { 128 };
@@ -148,5 +164,7 @@ namespace skelly
 
         std::vector<juce::String> undoStack;
         std::vector<juce::String> redoStack;
+        juce::String serializeStateXml(bool includePlugins) const;
+        void applyStateXml(const juce::XmlElement& xml, bool restorePlugins);
     };
 } // namespace skelly
